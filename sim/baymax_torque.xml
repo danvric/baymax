@@ -7,7 +7,7 @@
   </default>
 
   <asset>
-    <mesh name="body_mesh" file="baymax_implicit.obj"/>
+    <mesh name="body_mesh" file="../model/baymax_implicit.obj"/>
   </asset>
 
   <worldbody>
