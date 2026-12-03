@@ -34,7 +34,7 @@ make setup
 
 ```bash
 make check
-# 等价于：cd sim && python3 inspect.py
+# 等价于：python3 sim/inspect_model.py
 ```
 
 **正常输出应该长这样：**
