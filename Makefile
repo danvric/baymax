@@ -15,7 +15,7 @@ setup:
 	$(PY) -m pip install -r requirements.txt
 
 check:
-	cd sim && $(PY) inspect.py
+	$(PY) sim/inspect_model.py
 
 stand:
 	cd sim && $(PY) stand.py
