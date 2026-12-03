@@ -44,7 +44,7 @@ baymax-replica/
 ├── CHANGELOG.md           ← 版本变更记录
 ├── LICENSE                ← MIT
 ├── requirements.txt       ← Python 依赖
-├── Makefile               ← make setup / make check / make stand
+├── Makefile               ← make setup / make check / make stand / make test
 ├── docs/                  ← 23 份技术文档（00–22，按阶段编号）
 ├── sim/                   ← MuJoCo 仿真工程（模型 + 脚本）
 └── model/                 ← 外形网格（STL/OBJ + 三视校验图）
@@ -111,6 +111,7 @@ baymax-replica/
 make setup     # 安装依赖
 make check     # 校验模型：质量、CoM、关节数
 make stand     # 站立仿真：关节静态载荷
+make test      # 运行 MuJoCo 模型回归测试
 ```
 
 详细步骤见 [`QUICKSTART.md`](QUICKSTART.md)。
