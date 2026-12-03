@@ -1,22 +1,29 @@
 PY ?= python3
 
-.PHONY: help setup check stand stand-baseline test test-controller mesh clean
+.PHONY: help setup setup-lite check check-lipm stand stand-baseline test test-controller mesh clean
 
 help:
-	@echo "make setup          安装 Python 依赖"
-	@echo "make check         校验模型：DOF / 质量 / 质心"
-	@echo "make stand-baseline 旧位置伺服失败基线（已知会倒地，不是验收）"
-	@echo "make stand          兼容别名：同上，不代表站立成功"
-	@echo "make test          运行 MuJoCo 模型回归测试"
-	@echo "make test-controller  跑会翻倒的两个控制基线（用于验证结论）"
-	@echo "make mesh          重新生成外形网格与三视图"
-	@echo "make clean         清理缓存文件"
+	@echo "make setup          安装完整开发依赖（含网格处理与可视化）"
+	@echo "make setup-lite     安装低资源无头仿真依赖"
+	@echo "make test           运行模型与 LIPM 回归测试"
+	@echo "make check          校验模型：DOF / 质量 / 质心"
+	@echo "make check-lipm     运行低算力 1D LIPM 数学基线"
+	@echo "make stand-baseline 旧位置伺服失败基线（不是站立/扭矩验收）"
+	@echo "make test-controller 跑旧控制基线"
+	@echo "make mesh           重新生成外形网格与三视图（需完整依赖）"
+	@echo "make clean          清理缓存文件"
 
 setup:
 	$(PY) -m pip install -r requirements.txt
 
+setup-lite:
+	$(PY) -m pip install -r requirements-lite.txt
+
 check:
 	$(PY) sim/inspect_model.py
+
+check-lipm:
+	$(PY) sim/lipm_balance.py
 
 stand: stand-baseline
 
