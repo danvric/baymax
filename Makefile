@@ -1,11 +1,12 @@
 PY ?= python3
 
-.PHONY: help setup check stand test-controller mesh clean
+.PHONY: help setup check stand test test-controller mesh clean
 
 help:
 	@echo "make setup          安装 Python 依赖"
 	@echo "make check         校验模型：DOF / 质量 / 质心"
 	@echo "make stand         站立仿真：关节静态载荷"
+	@echo "make test          运行 MuJoCo 模型回归测试"
 	@echo "make test-controller  跑会翻倒的两个控制基线（用于验证结论）"
 	@echo "make mesh          重新生成外形网格与三视图"
 	@echo "make clean         清理缓存文件"
@@ -18,6 +19,9 @@ check:
 
 stand:
 	cd sim && $(PY) stand.py
+
+test:
+	$(PY) -m unittest discover -s tests -v
 
 test-controller:
 	cd sim && $(PY) stand_balance.py && $(PY) controller_stand.py
