@@ -39,5 +39,5 @@ jobs:
       - name: Run existing model inspection
         run: make check
 
-      - name: Run static-load smoke test
-        run: make stand
+      - name: Reproduce legacy position-servo baseline (expected to fall)
+        run: make stand-baseline
