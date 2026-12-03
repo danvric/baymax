@@ -14,7 +14,7 @@
 |---|---|
 | `baymax.xml` | MuJoCo 15 DOF 模型，position 伺服版 |
 | `baymax_torque.xml` | 同一模型，motor 力矩执行器版（髋/膝 ±180 Nm） |
-| `inspect.py` | 模型校验：DOF / 质量 / CoM |
+| `inspect_model.py` | 模型校验：DOF / 质量 / CoM |
 | `stand.py` | 直立位形下的关节静态重力矩 |
 | `stand_balance.py` | 基础 P 反馈站立（会翻倒，用于证明结论） |
 | `controller_stand.py` | 踝-髋策略基线（会翻倒） |
