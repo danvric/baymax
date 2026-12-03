@@ -1,6 +1,8 @@
 # QUICKSTART · 操作说明
 
 > 先用最低依赖确认项目可运行，再逐级推进控制原型。低配电脑不需要先安装完整科研工具链。
+>
+> 当前低算力改动还在未合并的 PR #1 中，下面的 clone 命令会直接下载该分支；PR 合并后再改回默认仓库地址即可。
 
 ## 1. 环境建议
 
@@ -19,7 +21,7 @@
 先安装 Python 3.12 x64。打开 PowerShell，逐条执行：
 
 ```powershell
-git clone https://github.com/danvric/baymax.git
+git clone --branch ai/phase-b-model-audit --single-branch https://github.com/danvric/baymax.git
 cd baymax
 
 py -3.12 -m venv .venv
@@ -39,7 +41,7 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 Linux / macOS / WSL2 使用：
 
 ```bash
-git clone https://github.com/danvric/baymax.git
+git clone --branch ai/phase-b-model-audit --single-branch https://github.com/danvric/baymax.git
 cd baymax
 python3 -m venv .venv
 source .venv/bin/activate
