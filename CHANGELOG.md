@@ -1,5 +1,14 @@
 # CHANGELOG
 
+## [Unreleased]
+
+### 新增
+- 增加 MuJoCo 模型回归测试与无头 GitHub Actions 验证流程；新增 `make test`。
+
+### 修复
+- 修复力矩模型的外形网格资源路径。
+- 将 `sim/inspect.py` 重命名为 `sim/inspect_model.py`，避免与 Python 标准库模块重名；同步修复入口命令及文档。
+
 版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。本项目为文档+仿真工程，版本号反映**方案完整度**而非软件功能。
 
 ## [1.0.0] - 2026-12-03
