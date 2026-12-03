@@ -43,7 +43,8 @@ baymax-replica/
 ├── DELIVERY.md            ← 交付须知：交付物清单、使用许可、免责与限制
 ├── CHANGELOG.md           ← 版本变更记录
 ├── LICENSE                ← MIT
-├── requirements.txt       ← Python 依赖
+├── requirements.txt       ← 完整 Python 依赖
+├── requirements-lite.txt  ← 低资源无头仿真依赖
 ├── Makefile               ← make setup / make test / make check / make stand-baseline
 ├── docs/                  ← 23 份技术文档（00–22，按阶段编号）
 ├── sim/                   ← MuJoCo 仿真工程（模型 + 脚本）
@@ -95,23 +96,24 @@ baymax-replica/
 - 两套执行器口径：`baymax.xml`（position 伺服）与 `baymax_torque.xml`（motor 力矩，髋/膝 ±180 Nm）
 - LIPM 初值：ω ≈ 3.97 rad/s，慢步 0.2–0.3 m/s、步幅 0.30 m、步频 0.67–1.0 Hz
 
-**未做到（绕不开，需外部条件）**
+**未做到（按阶段推进）**
 
-| 缺口 | 卡在哪 | 需要什么 |
+| 缺口 | 当前边界 | 下一步 |
 |---|---|---|
-| 双足自持站立与步态闭环 | 纯比例反馈在仿真中必翻倒；本地 2 核 3.9 G 跑不了 MPC 实时优化 | 一台 ≥8 核 /16 G 内存的仿真机（A1） |
+| 双足自持站立与步态闭环 | 已测试的固定位置/P反馈基线未站稳；坐标与关节轴仍需审计 | 先用普通电脑跑 1D/2D LIPM、ZMP 约束和离线短仿真；复杂 WBC/MPC 太慢时再用云端 CPU（A1） |
 | 外皮气压-刚度实物标定 | 需要膜材试样与按压台架 | 材料小样 + 简单测试条件（C1） |
 | 软体大变形 FEM | 未搭工具链 | FEM 环境与算力 |
-| 外形网格水密与精修 | 本地无 Blender | 三视图/3D 模型，或图形环境（B1） |
+| 外形网格水密与精修 | 当前网格非水密、尚未曲面精修 | 三视图/3D 模型，或图形环境（B1） |
 | 样机加工装配 | 依赖外形与选型定稿 | 加工渠道与预算（C3） |
 
 ## 6. 关键复现命令
 
 ```bash
-make setup     # 安装依赖
+make setup-lite # 安装低资源无头仿真依赖
+make test      # 模型和 LIPM 回归测试
 make check     # 校验模型：质量、CoM、关节数
+make check-lipm # 运行低算力 1D LIPM 数学基线
 make stand-baseline # 旧位置伺服失败基线（已知会倒地，不是站立验收）
-make test      # 运行 MuJoCo 模型回归测试
 ```
 
 详细步骤见 [`QUICKSTART.md`](QUICKSTART.md)。
