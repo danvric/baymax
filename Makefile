@@ -1,0 +1,30 @@
+PY ?= python3
+
+.PHONY: help setup check stand test-controller mesh clean
+
+help:
+	@echo "make setup          安装 Python 依赖"
+	@echo "make check         校验模型：DOF / 质量 / 质心"
+	@echo "make stand         站立仿真：关节静态载荷"
+	@echo "make test-controller  跑会翻倒的两个控制基线（用于验证结论）"
+	@echo "make mesh          重新生成外形网格与三视图"
+	@echo "make clean         清理缓存文件"
+
+setup:
+	$(PY) -m pip install -r requirements.txt
+
+check:
+	cd sim && $(PY) inspect.py
+
+stand:
+	cd sim && $(PY) stand.py
+
+test-controller:
+	cd sim && $(PY) stand_balance.py && $(PY) controller_stand.py
+
+mesh:
+	cd sim && $(PY) build_mesh.py && $(PY) build_implicit.py && $(PY) view_mesh.py
+
+clean:
+	rm -f sim/MUJOCO_LOG.TXT
+	find . -name '__pycache__' -type d -exec rm -rf {} +
