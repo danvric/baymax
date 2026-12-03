@@ -15,6 +15,7 @@
 | `baymax.xml` | MuJoCo 15 DOF 模型，position 伺服版 |
 | `baymax_torque.xml` | 同一模型，motor 力矩执行器版（髋/膝 ±180 Nm） |
 | `inspect_model.py` | 模型校验：DOF / 质量 / CoM |
+| `lipm_balance.py` | 低算力 1D LIPM 数学原型，不是机器人站立仿真 |
 | `stand.py` | 旧版位置伺服失败基线；先自由下落再保持关节目标，已知会倒地 |
 | `stand_balance.py` | 基础 P 反馈站立（会翻倒，用于证明结论） |
 | `controller_stand.py` | 踝-髋策略基线（会翻倒） |
@@ -30,7 +31,7 @@
 
 ### 1.4 工程配套
 
-`README.md`（总览）、`HANDOFF.md`（交接）、`QUICKSTART.md`（操作）、`CHANGELOG.md`、`requirements.txt`、`Makefile`、`LICENSE`。
+`README.md`（总览）、`HANDOFF.md`（交接）、`QUICKSTART.md`（操作）、`CHANGELOG.md`、`requirements.txt`（完整依赖）、`requirements-lite.txt`（无头轻量依赖）、`Makefile`、`LICENSE`。
 
 ## 2. 可用性分级（重要）
 
@@ -57,7 +58,7 @@
 
 ### 3.2 这套方案做不到（当前状态）
 
-- **站不住**：没有可用的平衡控制器，仿真里必翻倒。这是最大缺口。
+- **站立尚未实现**：当前测试过的固定位置伺服和简单反馈基线未通过站立验收；这不等于已证明所有控制路线都会失败。
 - **走不了**：步态只有 LIPM 参数初值，没有闭环实现。
 - **外形不精确**：网格非水密，头颈/腰腿连接偏细，未做曲面精修。
 - **外皮未验证**：材料是选型与应力估算，没做过实物按压回弹试验。
@@ -110,8 +111,9 @@
 
 拿到交付物后，用这三条判断是否合格：
 
-1. `make check` 输出 `nu 15`、`34.2 kg`、`CoM 0.623 m`
-2. `make stand-baseline` 复现 `FALLEN` 仅证明旧版失败基线可运行，不是站立或载荷验收；扭矩数据待重新测算
-3. `docs/` 下 23 份文档齐全，`00` 索引可跳转
+1. `python -m unittest discover -s tests -v` 通过模型与 LIPM 回归测试
+2. `make check` 输出当前基线 `nu 15`、`34.2 kg`、`CoM 0.623 m`
+3. `make check-lipm` 可运行低维数学原型；该结果不代表机器人站立成功
+4. `docs/` 下 23 份文档齐全，`00` 索引可跳转
 
 三条全过 = 交付完整。任何一条不过 = 文件缺失或被改动，联系交付方。
