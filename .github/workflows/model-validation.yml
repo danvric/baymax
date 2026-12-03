@@ -26,18 +26,21 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: requirements.txt
+          cache-dependency-path: requirements-lite.txt
 
-      - name: Install project dependencies
+      - name: Install minimal headless dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt
+          python -m pip install -r requirements-lite.txt
 
-      - name: Run model regression tests
+      - name: Run model and LIPM regression tests
         run: make test
 
-      - name: Run existing model inspection
+      - name: Run model inspection
         run: make check
 
-      - name: Reproduce legacy position-servo baseline (expected to fall)
+      - name: Run low-cost LIPM demo
+        run: make check-lipm
+
+      - name: Reproduce legacy position-servo baseline (expected to fail)
         run: make stand-baseline
