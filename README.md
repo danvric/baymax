@@ -44,7 +44,7 @@ baymax-replica/
 ├── CHANGELOG.md           ← 版本变更记录
 ├── LICENSE                ← MIT
 ├── requirements.txt       ← Python 依赖
-├── Makefile               ← make setup / make check / make stand / make test
+├── Makefile               ← make setup / make test / make check / make stand-baseline
 ├── docs/                  ← 23 份技术文档（00–22，按阶段编号）
 ├── sim/                   ← MuJoCo 仿真工程（模型 + 脚本）
 └── model/                 ← 外形网格（STL/OBJ + 三视校验图）
@@ -89,7 +89,7 @@ baymax-replica/
 **已做到（本地可验证）**
 
 - MuJoCo 15 DOF 模型，整机 34.2 kg，CoM z ≈ 0.62 m，模型校验通过
-- 关节载荷实测：髋/膝峰值 165–179 Nm，踝 ≈40 Nm；直立对称位形静重力矩 ≈0
+- 关节载荷：当前没有可采信的静态平衡或步态峰值数据；旧版位置伺服基线会倒地，末态力矩不能用于选型
 - 支撑域：左右宽 0.80 m、前后深 0.40 m；静态 CoM 裕度 左/右 0.40 m、前向 0.26 m、**后向 0.14 m（最紧）**
 - 关节行程校核覆盖直立/下垂/慢步迈步
 - 两套执行器口径：`baymax.xml`（position 伺服）与 `baymax_torque.xml`（motor 力矩，髋/膝 ±180 Nm）
@@ -110,7 +110,7 @@ baymax-replica/
 ```bash
 make setup     # 安装依赖
 make check     # 校验模型：质量、CoM、关节数
-make stand     # 站立仿真：关节静态载荷
+make stand-baseline # 旧位置伺服失败基线（已知会倒地，不是站立验收）
 make test      # 运行 MuJoCo 模型回归测试
 ```
 
