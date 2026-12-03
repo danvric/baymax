@@ -143,7 +143,7 @@ python3 view_mesh.py       # 三视投影图 → ../model/baymax_views.png
 ## 7. 从零到"能验证文档结论"的最短路径
 
 ```bash
-make setup && make check && make stand
+make setup && make test && make check && make stand
 ```
 
 三条命令，输出对上 `nu 15 / 34.2 / 0.623 / 髋膝 165–179 Nm`，就说明：
