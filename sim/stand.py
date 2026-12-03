@@ -34,9 +34,14 @@ for step in range(N):
     q = data.qpos[3:7]
     tilt.append(np.degrees(np.arccos(np.clip(2*q[3]**2-1,-1,1))))
 
-print("=== 站立仿真结果 ===")
+print("=== 旧版位置伺服基线（已知失败） ===")
+print("说明：本脚本先自由下落，再用固定关节位置伺服尝试保持姿态；不是静态重力矩求解，也不是成功站立验收。")
 print("CoM 高度 初始/最终: %.3f / %.3f m  最小 %.3f" % (com_z[0], com_z[-1], min(com_z)))
-print("躯干倾角 最终: %.2f deg" % tilt[-1])
+print("躯干姿态偏离直立角: %.2f deg" % tilt[-1])
+if tilt[-1] > 10.0:
+    print("基线判定: FALLEN / 未能自持站立（预期复现的失败基线）")
+else:
+    print("基线判定: 未触发倒地阈值；仍不等同于站立验收")
 print("\n各关节伺服力矩 (Nm, 末段):")
 af = data.actuator_force
 for k, n in enumerate(jnames):
