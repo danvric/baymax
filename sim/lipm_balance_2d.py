@@ -7,7 +7,7 @@ Coordinate convention used by the current model geometry:
     +X = robot's left, -X = robot's right
     +Y = forward, -Y = backward
     +Z = upward
-The XML joint names/axes still require a separate audit before MuJoCo control.
+The XML axes and positive joint-motion directions have first-pass regression coverage; full-body feedback and single-support contact control are still unimplemented.
 """
 from __future__ import annotations
 
