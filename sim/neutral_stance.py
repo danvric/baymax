@@ -21,6 +21,8 @@ MODEL_PATH = ROOT / "sim" / "baymax.xml"
 class NeutralStanceResult:
     duration_s: float
     root_height_m: float
+    initial_com_height_m: float
+    final_com_height_m: float
     horizontal_drift_m: float
     tilt_rad: float
     max_joint_angle_rad: float
@@ -127,6 +129,7 @@ def main() -> int:
     print("=== Neutral-pose MuJoCo contact check (not a balance test) ===")
     print(f"simulated duration: {result.duration_s:.3f} s")
     print(f"pelvis/root height: {result.root_height_m:.4f} m")
+    print(f"whole-body CoM height: {result.initial_com_height_m:.4f} -> {result.final_com_height_m:.4f} m")
     print(f"horizontal root drift: {result.horizontal_drift_m:.6f} m")
     print(f"root tilt: {math.degrees(result.tilt_rad):.4f} deg")
     print(f"maximum joint deviation: {math.degrees(result.max_joint_angle_rad):.4f} deg")
