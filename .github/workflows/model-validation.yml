@@ -62,5 +62,8 @@ jobs:
       - name: Sweep low-compute torque balance gains
         run: make check-balance-tune
 
+      - name: Sweep exploratory CoM feedback gains under pushes
+        run: make check-com-balance-tune
+
       - name: Reproduce legacy position-servo baseline (expected to fail)
         run: make stand-baseline
