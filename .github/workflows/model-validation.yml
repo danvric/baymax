@@ -87,5 +87,8 @@ jobs:
       - name: Compare lateral IK on the 17-DOF ankle-roll model
         run: make check-leg-ik-17dof-lateral
 
+      - name: Probe 17-DOF single-support contact dynamics
+        run: make check-single-support
+
       - name: Reproduce legacy position-servo baseline (expected to fail)
         run: make stand-baseline
