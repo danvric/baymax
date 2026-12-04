@@ -44,5 +44,8 @@ jobs:
           make check-lipm
           make check-lipm-2d
 
+      - name: Run neutral-pose MuJoCo contact check
+        run: make check-neutral
+
       - name: Reproduce legacy position-servo baseline (expected to fail)
         run: make stand-baseline
