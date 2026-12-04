@@ -63,6 +63,8 @@ def simulate(
     disturbance_torque_y_nm: float = 1.0,
     disturbance_start_s: float = 0.5,
     disturbance_duration_s: float = 0.05,
+    pitch_sign: int = 1,
+    roll_sign: int = 1,
 ) -> BalanceResult:
     values = {
         "duration_s": duration_s,
@@ -80,6 +82,8 @@ def simulate(
             raise ValueError(f"{name} must be finite and greater than zero")
     if not math.isfinite(disturbance_torque_x_nm) or not math.isfinite(disturbance_torque_y_nm):
         raise ValueError("disturbance torques must be finite")
+    if pitch_sign not in (-1, 1) or roll_sign not in (-1, 1):
+        raise ValueError("pitch_sign and roll_sign must be either -1 or +1")
 
     model = mujoco.MjModel.from_xml_path(str(MODEL_PATH))
     data = mujoco.MjData(model)
@@ -134,10 +138,10 @@ def simulate(
 
         # Reactions at the two hip joints oppose the applied joint torques.
         # Split the requested body restoring moment evenly across the two hips.
-        pitch_command = (
+        pitch_command = pitch_sign * (
             pitch_kp_nm_rad * pitch_x + pitch_kd_nm_s_rad * pitch_rate_x
         ) * 0.5
-        roll_command = (
+        roll_command = roll_sign * (
             roll_kp_nm_rad * roll_y + roll_kd_nm_s_rad * roll_rate_y
         ) * 0.5
 
@@ -213,6 +217,8 @@ def main() -> int:
     parser.add_argument("--roll-kd", type=float, default=12.0)
     parser.add_argument("--impulse-x", type=float, default=2.0)
     parser.add_argument("--impulse-y", type=float, default=1.0)
+    parser.add_argument("--pitch-sign", type=int, choices=(-1, 1), default=1)
+    parser.add_argument("--roll-sign", type=int, choices=(-1, 1), default=1)
     args = parser.parse_args()
     try:
         result = simulate(
@@ -223,6 +229,8 @@ def main() -> int:
             roll_kd_nm_s_rad=args.roll_kd,
             disturbance_torque_x_nm=args.impulse_x,
             disturbance_torque_y_nm=args.impulse_y,
+            pitch_sign=args.pitch_sign,
+            roll_sign=args.roll_sign,
         )
     except ValueError as exc:
         parser.error(str(exc))
@@ -244,6 +252,7 @@ def main() -> int:
     print(f"horizontal drift: {result.horizontal_drift_m:.4f} m")
     print(f"peak commanded torque: {result.peak_abs_torque_nm:.2f} Nm")
     print(f"actuator saturation steps: {result.saturation_steps}")
+    print(f"feedback signs pitch/roll: {args.pitch_sign:+d} / {args.roll_sign:+d}")
     print(
         f"left/right foot contact: {result.left_foot_contact} / "
         f"{result.right_foot_contact}"
