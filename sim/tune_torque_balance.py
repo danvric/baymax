@@ -119,6 +119,29 @@ def main() -> int:
         f"root_z={combined.final_root_height_m:.4f}m "
         f"recovered={combined.recovered}"
     )
+
+    print("\\n=== Combined disturbance magnitude sweep ===")
+    for magnitude in (0.25, 0.5, 0.75, 1.0):
+        result = simulate(
+            duration_s=2.0,
+            pitch_kp_nm_rad=best_pitch[3],
+            pitch_kd_nm_s_rad=best_pitch[4],
+            roll_kp_nm_rad=best_roll[2],
+            roll_kd_nm_s_rad=best_roll[3],
+            disturbance_torque_x_nm=magnitude,
+            disturbance_torque_y_nm=magnitude,
+            disturbance_start_s=0.35,
+            disturbance_duration_s=0.05,
+            pitch_sign=best_pitch[2],
+            roll_sign=best_roll[1],
+        )
+        final_deg = math.degrees(math.hypot(result.final_pitch_rad, result.final_roll_rad))
+        peak_deg = math.degrees(result.peak_tilt_rad)
+        print(
+            f"impulse={magnitude:.2f}Nm/axis final_tilt={final_deg:.2f}deg "
+            f"peak_tilt={peak_deg:.2f}deg drift={result.horizontal_drift_m:.4f}m "
+            f"root_z={result.final_root_height_m:.4f}m recovered={result.recovered}"
+        )
     return 0
 
 
