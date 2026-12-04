@@ -132,6 +132,66 @@ class ModelRegressionTests(unittest.TestCase):
                         f"positive {joint_name} should move its distal link toward -X",
                     )
 
+    def test_neutral_stand_keyframe_places_both_sole_boxes_on_ground(self) -> None:
+        for variant in MODEL_PATHS:
+            with self.subTest(variant=variant):
+                model = self.load_model(variant)
+                key_id = named_id(model, mujoco.mjtObj.mjOBJ_KEY, "neutral_stand")
+                self.assertGreaterEqual(key_id, 0)
+                data = mujoco.MjData(model)
+                data.qpos[:] = model.key_qpos[key_id]
+                mujoco.mj_forward(model, data)
+                self.assertAlmostEqual(float(data.qpos[2]), 0.70, places=6)
+                for side in ("L", "R"):
+                    foot_id = named_id(model, mujoco.mjtObj.mjOBJ_GEOM, f"{side}_foot_g")
+                    bottom_z = float(data.geom_xpos[foot_id, 2] - model.geom_size[foot_id, 2])
+                    self.assertAlmostEqual(bottom_z, 0.0, places=3)
+
+    def test_ankle_joint_rotates_foot_without_rotating_shin(self) -> None:
+        model = self.load_model("torque")
+        key_id = named_id(model, mujoco.mjtObj.mjOBJ_KEY, "neutral_stand")
+        self.assertGreaterEqual(key_id, 0)
+        data = mujoco.MjData(model)
+        data.qpos[:] = model.key_qpos[key_id]
+        mujoco.mj_forward(model, data)
+
+        shin_id = named_id(model, mujoco.mjtObj.mjOBJ_GEOM, "L_shin_g")
+        foot_id = named_id(model, mujoco.mjtObj.mjOBJ_GEOM, "L_foot_g")
+        ankle_joint_id = named_id(model, mujoco.mjtObj.mjOBJ_JOINT, "L_ankle")
+        shin_pos_before = data.geom_xpos[shin_id].copy()
+        shin_mat_before = data.geom_xmat[shin_id].copy()
+        foot_mat_before = data.geom_xmat[foot_id].copy()
+
+        ankle_qadr = int(model.jnt_qposadr[ankle_joint_id])
+        data.qpos[ankle_qadr] += 0.10
+        mujoco.mj_forward(model, data)
+
+        self.assertTrue(all(
+            abs(float(a - b)) < 1e-8
+            for a, b in zip(data.geom_xpos[shin_id], shin_pos_before)
+        ))
+        self.assertTrue(all(
+            abs(float(a - b)) < 1e-8
+            for a, b in zip(data.geom_xmat[shin_id], shin_mat_before)
+        ))
+        foot_rotation_change = max(
+            abs(float(a - b))
+            for a, b in zip(data.geom_xmat[foot_id], foot_mat_before)
+        )
+        self.assertGreater(foot_rotation_change, 1e-4)
+
+    def test_foot_inertial_center_matches_sole_collision_center(self) -> None:
+        for variant in MODEL_PATHS:
+            with self.subTest(variant=variant):
+                model = self.load_model(variant)
+                ankle_body_id = named_id(model, mujoco.mjtObj.mjOBJ_BODY, "L_ankle")
+                foot_geom_id = named_id(model, mujoco.mjtObj.mjOBJ_GEOM, "L_foot_g")
+                inertial = model.body_ipos[ankle_body_id]
+                geom_pos = model.geom_pos[foot_geom_id]
+                self.assertAlmostEqual(float(model.body_mass[ankle_body_id]), 0.4, places=6)
+                for axis in range(3):
+                    self.assertAlmostEqual(float(inertial[axis]), float(geom_pos[axis]), places=6)
+
     def test_leg_kinematic_chain_matches_skeletal_dimension_baseline(self) -> None:
         # Nominal neutral geometry: hip pitch/roll axes co-located, thigh 0.30 m,
         # shin 0.30 m, ankle axis 0.12 m above the sole.
