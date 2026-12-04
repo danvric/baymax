@@ -88,7 +88,7 @@
               <geom name="L_shin_g" type="capsule" size="0.09 0.15" pos="0 0 -0.15" rgba="0.93 0.93 0.95 1"/>
               <body name="L_ankle" pos="0 0 -0.30">
                 <joint name="L_ankle" type="hinge" axis="1 0 0" range="-0.8 0.8"/>
-                <inertial pos="0 0 -0.07" mass="0.4" diaginertia="0.003 0.004 0.005"/>
+                <inertial pos="0 0.06 -0.07" mass="0.4" diaginertia="0.003 0.004 0.005"/>
                 <geom name="L_foot_g" type="box" size="0.17 0.20 0.05" pos="0 0.06 -0.07" friction="1.5 0.1 0.02" contype="2" conaffinity="0" rgba="0.90 0.90 0.92 1"/>
               </body>
             </body>
@@ -112,7 +112,7 @@
               <geom name="R_shin_g" type="capsule" size="0.09 0.15" pos="0 0 -0.15" rgba="0.93 0.93 0.95 1"/>
               <body name="R_ankle" pos="0 0 -0.30">
                 <joint name="R_ankle" type="hinge" axis="1 0 0" range="-0.8 0.8"/>
-                <inertial pos="0 0 -0.07" mass="0.4" diaginertia="0.003 0.004 0.005"/>
+                <inertial pos="0 0.06 -0.07" mass="0.4" diaginertia="0.003 0.004 0.005"/>
                 <geom name="R_foot_g" type="box" size="0.17 0.20 0.05" pos="0 0.06 -0.07" friction="1.5 0.1 0.02" contype="2" conaffinity="0" rgba="0.90 0.90 0.92 1"/>
               </body>
             </body>
