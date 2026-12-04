@@ -1,6 +1,6 @@
 PY ?= python3
 
-.PHONY: help setup setup-lite check check-lipm check-lipm-2d check-neutral check-torque check-balance-diagnostic check-balance-sweep check-actuator-response check-balance-tune check-balance-stress check-com-balance-tune check-wrench-response check-footstep-planner check-swing-trajectory check-torque-pd-tune stand stand-baseline test test-controller mesh clean
+.PHONY: help setup setup-lite check check-lipm check-lipm-2d check-neutral check-torque check-balance-diagnostic check-balance-sweep check-actuator-response check-balance-tune check-balance-stress check-com-balance-tune check-wrench-response check-footstep-planner check-swing-trajectory check-torque-pd-tune check-leg-ik stand stand-baseline test test-controller mesh clean
 
 help:
 	@echo "make setup          安装完整开发依赖（含网格处理与可视化）"
@@ -20,6 +20,7 @@ help:
 	@echo "make check-wrench-response 检查 MuJoCo 外力/力矩分量方向"
 	@echo "make check-footstep-planner 运行 LIPM 捕获点落脚规划示例"
 	@echo "make check-swing-trajectory 运行五次多项式摆动脚轨迹示例"
+	@echo "make check-leg-ik         运行四关节腿部逆运动学与脚底倾斜诊断"
 	@echo "make check-torque-pd-tune 扫描力矩 PD 中立持角增益"
 	@echo "make stand-baseline 旧位置伺服失败基线（不是站立/扭矩验收）"
 	@echo "make test-controller 跑旧控制基线"
@@ -76,6 +77,9 @@ check-footstep-planner:
 
 check-swing-trajectory:
 	$(PY) sim/swing_trajectory.py
+
+check-leg-ik:
+	$(PY) sim/leg_ik.py
 
 check-torque-pd-tune:
 	$(PY) sim/tune_torque_pd.py
