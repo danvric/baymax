@@ -81,6 +81,57 @@ class ModelRegressionTests(unittest.TestCase):
                 self.assertAlmostEqual(float(com[1]), 0.0, places=3)
                 self.assertAlmostEqual(float(com[2]), 0.623, places=3)
 
+    def test_positive_single_joint_motion_matches_frame_convention(self) -> None:
+        # Positive pitch about +X moves a downward link toward +Y (forward).
+        # Positive roll about +Y moves a downward link toward -X.
+        pitch_cases = (
+            ("L_sh_pitch", "L_el_g"),
+            ("R_sh_pitch", "R_el_g"),
+            ("L_elbow", "L_el_g"),
+            ("R_elbow", "R_el_g"),
+            ("L_hip_pitch", "L_foot_g"),
+            ("R_hip_pitch", "R_foot_g"),
+            ("L_knee", "L_foot_g"),
+            ("R_knee", "R_foot_g"),
+            ("L_ankle", "L_foot_g"),
+            ("R_ankle", "R_foot_g"),
+        )
+        roll_cases = (
+            ("L_sh_roll", "L_el_g"),
+            ("R_sh_roll", "R_el_g"),
+            ("L_hip_roll", "L_foot_g"),
+            ("R_hip_roll", "R_foot_g"),
+        )
+        for variant in MODEL_PATHS:
+            with self.subTest(variant=variant):
+                model = self.load_model(variant)
+                for joint_name, geom_name in pitch_cases:
+                    data = mujoco.MjData(model)
+                    mujoco.mj_forward(model, data)
+                    geom_id = named_id(model, mujoco.mjtObj.mjOBJ_GEOM, geom_name)
+                    joint_id = named_id(model, mujoco.mjtObj.mjOBJ_JOINT, joint_name)
+                    baseline_y = float(data.geom_xpos[geom_id, 1])
+                    data.qpos[int(model.jnt_qposadr[joint_id])] = 0.1
+                    mujoco.mj_forward(model, data)
+                    moved_y = float(data.geom_xpos[geom_id, 1])
+                    self.assertGreater(
+                        moved_y, baseline_y + 1e-5,
+                        f"positive {joint_name} should move its distal link forward (+Y)",
+                    )
+                for joint_name, geom_name in roll_cases:
+                    data = mujoco.MjData(model)
+                    mujoco.mj_forward(model, data)
+                    geom_id = named_id(model, mujoco.mjtObj.mjOBJ_GEOM, geom_name)
+                    joint_id = named_id(model, mujoco.mjtObj.mjOBJ_JOINT, joint_name)
+                    baseline_x = float(data.geom_xpos[geom_id, 0])
+                    data.qpos[int(model.jnt_qposadr[joint_id])] = 0.1
+                    mujoco.mj_forward(model, data)
+                    moved_x = float(data.geom_xpos[geom_id, 0])
+                    self.assertLess(
+                        moved_x, baseline_x - 1e-5,
+                        f"positive {joint_name} should move its distal link toward -X",
+                    )
+
     def test_pitch_and_roll_axes_match_documented_robot_frame(self) -> None:
         # Robot frame: +X left, +Y forward, +Z up. Pitch rotates about X;
         # lateral roll rotates about Y. Axes are expressed in local body frames,
