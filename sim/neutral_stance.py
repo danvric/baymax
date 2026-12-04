@@ -28,6 +28,11 @@ class NeutralStanceResult:
     right_foot_contact: bool
     final_contacts: int
     initial_contact_pairs: tuple[str, ...]
+    initial_root_xy: tuple[float, float]
+    final_root_xy: tuple[float, float]
+    initial_com_xy: tuple[float, float]
+    final_com_xy: tuple[float, float]
+    final_joint_angles: tuple[tuple[str, float], ...]
 
 
 def simulate(duration_s: float = 2.0) -> NeutralStanceResult:
@@ -47,6 +52,7 @@ def simulate(duration_s: float = 2.0) -> NeutralStanceResult:
 
     mujoco.mj_forward(model, data)
     initial_xy = data.qpos[root_qposadr : root_qposadr + 2].copy()
+    initial_com_xy = data.subtree_com[1, :2].copy()
     initial_contact_pairs = []
     for i in range(data.ncon):
         contact = data.contact[i]
@@ -76,6 +82,11 @@ def simulate(duration_s: float = 2.0) -> NeutralStanceResult:
             qadr = int(model.jnt_qposadr[joint_id])
             hinge_angles.append(abs(float(data.qpos[qadr])))
     max_joint_angle = max(hinge_angles, default=0.0)
+    final_joint_angles = tuple(
+        (model.joint(joint_id).name, float(data.qpos[int(model.jnt_qposadr[joint_id])]))
+        for joint_id in range(model.njnt)
+        if int(model.jnt_type[joint_id]) == int(mujoco.mjtJoint.mjJNT_HINGE)
+    )
 
     contacted = set()
     for i in range(data.ncon):
@@ -94,6 +105,11 @@ def simulate(duration_s: float = 2.0) -> NeutralStanceResult:
         right_foot_contact=right_foot_id in contacted,
         final_contacts=int(data.ncon),
         initial_contact_pairs=tuple(initial_contact_pairs),
+        initial_root_xy=(float(initial_xy[0]), float(initial_xy[1])),
+        final_root_xy=(float(horizontal[0]), float(horizontal[1])),
+        initial_com_xy=(float(initial_com_xy[0]), float(initial_com_xy[1])),
+        final_com_xy=(float(data.subtree_com[1, 0]), float(data.subtree_com[1, 1])),
+        final_joint_angles=final_joint_angles,
     )
 
 
@@ -118,6 +134,9 @@ def main() -> int:
     print(f"right foot in floor contact: {result.right_foot_contact}")
     print(f"final contact count: {result.final_contacts}")
     print(f"initial contact pairs: {result.initial_contact_pairs}")
+    print(f"root XY: {result.initial_root_xy} -> {result.final_root_xy}")
+    print(f"CoM XY: {result.initial_com_xy} -> {result.final_com_xy}")
+    print(f"final joint angles: {result.final_joint_angles}")
     passed = (
         result.root_height_m > 0.70
         and result.horizontal_drift_m < 0.02
