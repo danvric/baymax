@@ -27,6 +27,7 @@ class NeutralStanceResult:
     left_foot_contact: bool
     right_foot_contact: bool
     final_contacts: int
+    initial_contact_pairs: tuple[str, ...]
 
 
 def simulate(duration_s: float = 2.0) -> NeutralStanceResult:
@@ -46,6 +47,12 @@ def simulate(duration_s: float = 2.0) -> NeutralStanceResult:
 
     mujoco.mj_forward(model, data)
     initial_xy = data.qpos[root_qposadr : root_qposadr + 2].copy()
+    initial_contact_pairs = []
+    for i in range(data.ncon):
+        contact = data.contact[i]
+        name1 = model.geom(int(contact.geom1)).name
+        name2 = model.geom(int(contact.geom2)).name
+        initial_contact_pairs.append(f"{name1} <-> {name2}")
 
     for _ in range(steps):
         # Position actuators target the zero-angle neutral pose by default.
@@ -86,6 +93,7 @@ def simulate(duration_s: float = 2.0) -> NeutralStanceResult:
         left_foot_contact=left_foot_id in contacted,
         right_foot_contact=right_foot_id in contacted,
         final_contacts=int(data.ncon),
+        initial_contact_pairs=tuple(initial_contact_pairs),
     )
 
 
@@ -109,6 +117,7 @@ def main() -> int:
     print(f"left foot in floor contact: {result.left_foot_contact}")
     print(f"right foot in floor contact: {result.right_foot_contact}")
     print(f"final contact count: {result.final_contacts}")
+    print(f"initial contact pairs: {result.initial_contact_pairs}")
     passed = (
         result.root_height_m > 0.70
         and result.horizontal_drift_m < 0.01
