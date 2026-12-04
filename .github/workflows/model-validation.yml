@@ -47,5 +47,8 @@ jobs:
       - name: Run neutral-pose MuJoCo contact check
         run: make check-neutral
 
+      - name: Run torque PD neutral-hold baseline
+        run: make check-torque
+
       - name: Reproduce legacy position-servo baseline (expected to fail)
         run: make stand-baseline
