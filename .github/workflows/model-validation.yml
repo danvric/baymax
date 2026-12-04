@@ -59,5 +59,8 @@ jobs:
       - name: Audit actuator reaction directions
         run: make check-actuator-response
 
+      - name: Sweep low-compute torque balance gains
+        run: make check-balance-tune
+
       - name: Reproduce legacy position-servo baseline (expected to fail)
         run: make stand-baseline
