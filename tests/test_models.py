@@ -20,6 +20,12 @@ JOINT_NAMES = (
     "R_hip_pitch", "R_hip_roll", "R_knee", "R_ankle",
 )
 CONTACT_GEOMS = ("floor", "L_foot_g", "R_foot_g")
+PITCH_JOINTS = (
+    "L_sh_pitch", "R_sh_pitch", "L_elbow", "R_elbow",
+    "L_hip_pitch", "R_hip_pitch", "L_knee", "R_knee",
+    "L_ankle", "R_ankle",
+)
+ROLL_JOINTS = ("L_sh_roll", "R_sh_roll", "L_hip_roll", "R_hip_roll")
 
 
 def named_id(model: mujoco.MjModel, object_type: mujoco.mjtObj, name: str) -> int:
@@ -74,6 +80,68 @@ class ModelRegressionTests(unittest.TestCase):
                 self.assertAlmostEqual(float(com[0]), 0.0, places=3)
                 self.assertAlmostEqual(float(com[1]), 0.0, places=3)
                 self.assertAlmostEqual(float(com[2]), 0.623, places=3)
+
+    def test_pitch_and_roll_axes_match_documented_robot_frame(self) -> None:
+        # Robot frame: +X left, +Y forward, +Z up. Pitch rotates about X;
+        # lateral roll rotates about Y. Axes are expressed in local body frames,
+        # which are aligned with the robot frame in the neutral configuration.
+        for variant in MODEL_PATHS:
+            with self.subTest(variant=variant):
+                model = self.load_model(variant)
+                for joint_name in PITCH_JOINTS:
+                    joint_id = named_id(model, mujoco.mjtObj.mjOBJ_JOINT, joint_name)
+                    self.assertTrue(
+                        all(
+                            abs(float(a) - expected) < 1e-8
+                            for a, expected in zip(model.jnt_axis[joint_id], (1, 0, 0))
+                        ),
+                        f"{joint_name} must rotate about +X (pitch)",
+                    )
+                for joint_name in ROLL_JOINTS:
+                    joint_id = named_id(model, mujoco.mjtObj.mjOBJ_JOINT, joint_name)
+                    self.assertTrue(
+                        all(
+                            abs(float(a) - expected) < 1e-8
+                            for a, expected in zip(model.jnt_axis[joint_id], (0, 1, 0))
+                        ),
+                        f"{joint_name} must rotate about +Y (roll)",
+                    )
+
+    def test_neutral_pose_feet_touch_ground_without_shin_penetration(self) -> None:
+        # Verify the default qpos geometry from world-space bounds. The floor is
+        # z=0; each foot box should span [0, 0.10] m and each shin capsule should
+        # start above the floor while overlapping the foot by 1 cm.
+        for variant in MODEL_PATHS:
+            with self.subTest(variant=variant):
+                model = self.load_model(variant)
+                data = mujoco.MjData(model)
+                mujoco.mj_forward(model, data)
+
+                floor_id = named_id(model, mujoco.mjtObj.mjOBJ_GEOM, "floor")
+                contact_pairs = {
+                    frozenset((int(data.contact[i].geom1), int(data.contact[i].geom2)))
+                    for i in range(data.ncon)
+                }
+
+                for side in ("L", "R"):
+                    foot_id = named_id(model, mujoco.mjtObj.mjOBJ_GEOM, f"{side}_foot_g")
+                    shin_id = named_id(model, mujoco.mjtObj.mjOBJ_GEOM, f"{side}_shin_g")
+
+                    foot_bottom = float(data.geom_xpos[foot_id, 2] - model.geom_size[foot_id, 2])
+                    foot_top = float(data.geom_xpos[foot_id, 2] + model.geom_size[foot_id, 2])
+                    shin_extent = float(model.geom_size[shin_id, 0] + model.geom_size[shin_id, 1])
+                    shin_bottom = float(data.geom_xpos[shin_id, 2] - shin_extent)
+
+                    self.assertAlmostEqual(foot_bottom, 0.0, places=6)
+                    self.assertGreaterEqual(shin_bottom, 0.0)
+                    self.assertLessEqual(shin_bottom, foot_top)
+                    self.assertTrue(
+                        any(
+                            pair == frozenset((floor_id, foot_id))
+                            for pair in contact_pairs
+                        ),
+                        f"{side} foot should contact the ground in the neutral pose",
+                    )
 
     def test_floor_and_both_feet_have_collision_geometries(self) -> None:
         model = self.load_model("torque")
