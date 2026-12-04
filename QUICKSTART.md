@@ -64,6 +64,7 @@ python -m unittest discover -s tests -v
 python sim\inspect_model.py
 python sim\lipm_balance.py
 python sim\lipm_balance_2d.py
+python sim\neutral_stance.py
 ```
 
 以上命令分别做：
@@ -71,8 +72,9 @@ python sim\lipm_balance_2d.py
 2. 模型检查：打印 DOF、质量、质心。
 3. 一维 LIPM：验证单轴 CoM/ZMP 反馈基线。
 4. 二维 LIPM：从 XML 脚底碰撞盒推导双脚/单脚支撑矩形，分别测试横向与前后扰动、ZMP 饱和。
+5. 中立位接触检查：用 MuJoCo 做 2 秒零扰动物理仿真，检查骨盆高度、姿态、关节偏移以及左右脚是否持续接触地面。
 
-两个 LIPM 脚本都只是解析数学模型，不包含关节、三维接触、躯干动力学或执行器限幅。二维脚本使用 XML 碰撞盒的平面投影；当前 XML 的足底/小腿垂直接触几何仍待修正，因此二维支撑域不是 MuJoCo 已验证的真实接触结果。
+两个 LIPM 脚本都只是解析数学模型，不包含关节动力学、完整三维接触、躯干动力学或执行器限幅。二维脚本使用 XML 碰撞盒的平面投影。中立位接触检查会运行真实 MuJoCo 碰撞/动力学，但只验证零扰动的短时双脚支撑，不是受扰平衡验收。
 
 ## 4. 旧版站立脚本的解释
 
@@ -117,6 +119,7 @@ python -m unittest discover -s tests -v
 python sim/inspect_model.py
 python sim/lipm_balance.py
 python sim/lipm_balance_2d.py
+python sim/neutral_stance.py
 ```
 
-通过只代表模型文件、当前拓扑/质量基线和低维数学原型通过各自检查。二维 LIPM 通过不代表脚底接触几何有效；修正并验证足底/小腿碰撞位置、关节轴后，才进入 MuJoCo 站立闭环。双足站立仍需通过 docs/16 的姿态、CoM/ZMP、扰动恢复与步态验收。
+通过代表模型文件、拓扑/质量、足底接触几何、关节轴/正向运动和零扰动中立位接触检查通过各自的回归项；二维 LIPM 仍只是数学模型。受扰站立、CoM/ZMP 闭环、单脚支撑和步态仍需继续验证，并按 docs/16 验收。
