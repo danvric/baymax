@@ -53,16 +53,16 @@ def _tilt_x_y(quaternion: object) -> tuple[float, float]:
 
 def simulate(
     *,
-    duration_s: float = 3.0,
+    duration_s: float = 2.0,
     joint_kp_nm_rad: float = 60.0,
     joint_kd_nm_s_rad: float = 6.0,
-    pitch_kp_nm_rad: float = 100.0,
-    pitch_kd_nm_s_rad: float = 15.0,
-    roll_kp_nm_rad: float = 80.0,
-    roll_kd_nm_s_rad: float = 12.0,
-    disturbance_torque_x_nm: float = 2.0,
-    disturbance_torque_y_nm: float = 1.0,
-    disturbance_start_s: float = 0.5,
+    pitch_kp_nm_rad: float = 400.0,
+    pitch_kd_nm_s_rad: float = 24.0,
+    roll_kp_nm_rad: float = 400.0,
+    roll_kd_nm_s_rad: float = 24.0,
+    disturbance_torque_x_nm: float = 0.25,
+    disturbance_torque_y_nm: float = 0.25,
+    disturbance_start_s: float = 0.35,
     disturbance_duration_s: float = 0.05,
     pitch_sign: int = 1,
     roll_sign: int = 1,
@@ -220,12 +220,12 @@ def main() -> int:
         description="Run an exploratory torque-space torso attitude recovery experiment."
     )
     parser.add_argument("--duration", type=float, default=3.0)
-    parser.add_argument("--pitch-kp", type=float, default=100.0)
-    parser.add_argument("--pitch-kd", type=float, default=15.0)
-    parser.add_argument("--roll-kp", type=float, default=80.0)
-    parser.add_argument("--roll-kd", type=float, default=12.0)
-    parser.add_argument("--impulse-x", type=float, default=2.0)
-    parser.add_argument("--impulse-y", type=float, default=1.0)
+    parser.add_argument("--pitch-kp", type=float, default=400.0)
+    parser.add_argument("--pitch-kd", type=float, default=24.0)
+    parser.add_argument("--roll-kp", type=float, default=400.0)
+    parser.add_argument("--roll-kd", type=float, default=24.0)
+    parser.add_argument("--impulse-x", type=float, default=0.25)
+    parser.add_argument("--impulse-y", type=float, default=0.25)
     parser.add_argument("--pitch-sign", type=int, choices=(-1, 1), default=1)
     parser.add_argument("--roll-sign", type=int, choices=(-1, 1), default=1)
     args = parser.parse_args()
