@@ -17,9 +17,9 @@ from dataclasses import dataclass
 
 
 # Source: sim/baymax.xml and sim/baymax_torque.xml.
-# Each foot geom is a box with half extents (0.22, 0.20, 0.05) m,
+# Each foot geom is a box with half extents (0.17, 0.20, 0.05) m,
 # local center (0, 0.06, -0.10) m. Hip/foot centerlines are at X = +/-0.18 m.
-FOOT_HALF_X_M = 0.22
+FOOT_HALF_X_M = 0.17
 FOOT_HALF_Y_M = 0.20
 FOOT_CENTER_Y_M = 0.06
 FOOT_CENTER_X_M = 0.18
