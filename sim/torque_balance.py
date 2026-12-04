@@ -196,6 +196,8 @@ def main() -> int:
     parser.add_argument("--roll-kd", type=float, default=24.0)
     parser.add_argument("--impulse-x", type=float, default=0.25)
     parser.add_argument("--impulse-y", type=float, default=0.25)
+    parser.add_argument("--pitch-sign", type=int, choices=(-1, 1), default=1)
+    parser.add_argument("--roll-sign", type=int, choices=(-1, 1), default=1)
     args = parser.parse_args()
     result = simulate(
         duration_s=args.duration,
@@ -205,6 +207,8 @@ def main() -> int:
         roll_kd_nm_s_rad=args.roll_kd,
         disturbance_torque_x_nm=args.impulse_x,
         disturbance_torque_y_nm=args.impulse_y,
+        pitch_sign=args.pitch_sign,
+        roll_sign=args.roll_sign,
     )
     deg = math.degrees
     print("=== Torque attitude-recovery test from bent-knee neutral stand ===")
@@ -215,6 +219,7 @@ def main() -> int:
     print(f"minimum CoM height: {result.minimum_com_height_m:.4f} m")
     print(f"horizontal drift: {result.horizontal_drift_m:.4f} m")
     print(f"peak commanded torque: {result.peak_abs_torque_nm:.2f} Nm")
+    print(f"feedback signs: pitch={args.pitch_sign:+d}, roll={args.roll_sign:+d}")
     print(f"actuator saturation steps: {result.saturation_steps}")
     print(f"left/right foot contact: {result.left_foot_contact} / {result.right_foot_contact}")
     print("result:", "RECOVERED" if result.recovered else "NOT RECOVERED")
