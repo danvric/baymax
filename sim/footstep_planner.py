@@ -40,7 +40,7 @@ def plan_capture_step(
     com_y_m: float,
     com_velocity_x_m_s: float,
     com_velocity_y_m_s: float,
-    com_height_m: float = 0.677,
+    com_height_m: float = 0.6601,
     min_step_width_m: float = 0.25,
     max_step_width_m: float = 0.50,
     max_forward_step_m: float = 0.40,
@@ -129,7 +129,7 @@ def main() -> int:
     parser.add_argument("--com-y", type=float, default=0.10, help="CoM Y (m)")
     parser.add_argument("--com-vx", type=float, default=-0.10, help="CoM X velocity (m/s)")
     parser.add_argument("--com-vy", type=float, default=0.40, help="CoM Y velocity (m/s)")
-    parser.add_argument("--height", type=float, default=0.677)
+    parser.add_argument("--height", type=float, default=0.6601)
     args = parser.parse_args()
     stance_x = 0.18 if args.stance_side == "left" else -0.18
     plan = plan_capture_step(
