@@ -1,6 +1,7 @@
 """Regression tests for four-joint leg inverse kinematics."""
 from __future__ import annotations
 
+import math
 import unittest
 from pathlib import Path
 
