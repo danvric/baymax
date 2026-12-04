@@ -49,8 +49,8 @@ def _tilt_x_y(quaternion: object) -> tuple[float, float]:
 def simulate(
     *,
     duration_s: float = 2.0,
-    joint_kp_nm_rad: float = 60.0,
-    joint_kd_nm_s_rad: float = 6.0,
+    joint_kp_nm_rad: float = 150.0,
+    joint_kd_nm_s_rad: float = 12.0,
     pitch_kp_nm_rad: float = 400.0,
     pitch_kd_nm_s_rad: float = 24.0,
     roll_kp_nm_rad: float = 400.0,
