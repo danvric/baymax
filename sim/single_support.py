@@ -276,7 +276,7 @@ def simulate_single_support(
     final_com = data.subtree_com[1].copy()
     final_root = data.qpos[root_qadr : root_qadr + 3].copy()
     final_rotation = data.xmat[pelvis_id].reshape(3, 3)
-    final_tilt = math.acos(max(-1.0, min(1.0, float(final_rotation[8]))))
+    final_tilt = math.acos(max(-1.0, min(1.0, float(final_rotation[2, 2]))))
     root_drift = float(np.linalg.norm(final_root[:2] - initial_root[:2]))
     stance_bottom = _foot_bottom(model, data, stance_side)
     swing_bottom = _foot_bottom(model, data, swing_side)
