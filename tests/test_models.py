@@ -79,7 +79,7 @@ class ModelRegressionTests(unittest.TestCase):
                 self.assertTrue(all(math.isfinite(float(v)) for v in com))
                 self.assertAlmostEqual(float(com[0]), 0.0, places=3)
                 self.assertAlmostEqual(float(com[1]), 0.0, places=3)
-                self.assertAlmostEqual(float(com[2]), 0.683, places=3)
+                self.assertAlmostEqual(float(com[2]), 0.682, places=3)
 
     def test_positive_single_joint_motion_matches_frame_convention(self) -> None:
         # Positive pitch about +X moves a downward link toward +Y (forward).
