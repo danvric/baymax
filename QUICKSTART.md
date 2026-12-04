@@ -71,6 +71,7 @@ python sim\tune_com_balance.py
 python sim\leg_ik.py
 python sim\leg_ik.py --lateral -0.03
 python sim\leg_ik.py --model 17dof --lateral -0.03
+python sim\single_support.py
 ```
 
 以上命令分别做：
