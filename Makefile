@@ -1,6 +1,6 @@
 PY ?= python3
 
-.PHONY: help setup setup-lite check check-lipm stand stand-baseline test test-controller mesh clean
+.PHONY: help setup setup-lite check check-lipm check-lipm-2d stand stand-baseline test test-controller mesh clean
 
 help:
 	@echo "make setup          安装完整开发依赖（含网格处理与可视化）"
@@ -8,6 +8,7 @@ help:
 	@echo "make test           运行模型与 LIPM 回归测试"
 	@echo "make check          校验模型：DOF / 质量 / 质心"
 	@echo "make check-lipm     运行低算力 1D LIPM 数学基线"
+	@echo "make check-lipm-2d  运行基于脚底几何的 2D LIPM 数学基线"
 	@echo "make stand-baseline 旧位置伺服失败基线（不是站立/扭矩验收）"
 	@echo "make test-controller 跑旧控制基线"
 	@echo "make mesh           重新生成外形网格与三视图（需完整依赖）"
@@ -24,6 +25,9 @@ check:
 
 check-lipm:
 	$(PY) sim/lipm_balance.py
+
+check-lipm-2d:
+	$(PY) sim/lipm_balance_2d.py
 
 stand: stand-baseline
 
