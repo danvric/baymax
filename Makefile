@@ -20,7 +20,10 @@ help:
 	@echo "make check-wrench-response 检查 MuJoCo 外力/力矩分量方向"
 	@echo "make check-footstep-planner 运行 LIPM 捕获点落脚规划示例"
 	@echo "make check-swing-trajectory 运行五次多项式摆动脚轨迹示例"
-	@echo "make check-leg-ik         运行四关节腿部逆运动学与脚底倾斜诊断"
+	@echo "make check-leg-ik         运行 15 DOF 腿部逆运动学示例"
+	@echo "make check-leg-ik-lateral 对比 15 DOF 横向落脚与脚底倾斜"
+	@echo "make check-leg-ik-17dof   运行实验 17 DOF 腿部逆运动学"
+	@echo "make check-leg-ik-17dof-lateral 对比 17 DOF 横向落脚与脚底姿态"
 	@echo "make check-torque-pd-tune 扫描力矩 PD 中立持角增益"
 	@echo "make stand-baseline 旧位置伺服失败基线（不是站立/扭矩验收）"
 	@echo "make test-controller 跑旧控制基线"
@@ -80,6 +83,15 @@ check-swing-trajectory:
 
 check-leg-ik:
 	$(PY) sim/leg_ik.py
+
+check-leg-ik-lateral:
+	$(PY) sim/leg_ik.py --lateral -0.03
+
+check-leg-ik-17dof:
+	$(PY) sim/leg_ik.py --model 17dof
+
+check-leg-ik-17dof-lateral:
+	$(PY) sim/leg_ik.py --model 17dof --lateral -0.03
 
 check-torque-pd-tune:
 	$(PY) sim/tune_torque_pd.py
