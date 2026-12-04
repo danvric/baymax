@@ -70,7 +70,7 @@ def simulate(
     values = {
         "duration_s": duration_s,
         "joint_kp_nm_rad": joint_kp_nm_rad,
-        "joint_kd_nm_s_rad": joint_kd_s_rad,
+        "joint_kd_nm_s_rad": joint_kd_nm_s_rad,
         "pitch_kp_nm_rad": pitch_kp_nm_rad,
         "pitch_kd_nm_s_rad": pitch_kd_nm_s_rad,
         "roll_kp_nm_rad": roll_kp_nm_rad,
