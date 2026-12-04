@@ -139,4 +139,15 @@
     <position name="R_knee_mj" joint="R_knee" kp="120" kv="8" ctrlrange="-2.4 0.2"/>
     <position name="R_ankle_mj" joint="R_ankle" kp="80" kv="6" ctrlrange="-0.8 0.8"/>
   </actuator>
+
+  <!-- Bent-knee neutral stand: pelvis z=0.70 m; both legs use hip=+0.259,
+       knee=-0.518, ankle=+0.259 rad to place flat feet on z=0. -->
+  <keyframe>
+    <key name="neutral_stand"
+         qpos="0 0 0.70 1 0 0 0
+               0 0 0 0 0 0 0
+               0.259 0 -0.518 0.259
+               0.259 0 -0.518 0.259"/>
+  </keyframe>
+
 </mujoco>
