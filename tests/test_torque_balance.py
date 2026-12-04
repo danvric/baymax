@@ -43,6 +43,8 @@ class TorqueBalanceTests(unittest.TestCase):
     def test_combined_small_disturbance_is_recovered(self) -> None:
         self.assert_recovered(self.run_case(0.25, 0.25))
 
+    def test_combined_medium_disturbance_is_recovered(self) -> None:
+        self.assert_recovered(self.run_case(0.75, 0.75))
 
 if __name__ == "__main__":
     unittest.main()
