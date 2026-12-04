@@ -8,8 +8,8 @@ from torque_pd import simulate
 
 def main() -> int:
     candidates = []
-    for kp in (40.0, 60.0, 80.0, 100.0, 150.0):
-        for kd in (4.0, 6.0, 8.0, 10.0, 12.0):
+    for kp in (100.0, 150.0, 200.0, 300.0, 450.0, 600.0):
+        for kd in (8.0, 12.0, 16.0, 20.0, 30.0, 40.0):
             result = simulate(duration_s=2.0, kp_nm_rad=kp, kd_nm_s_rad=kd)
             tilt_deg = math.degrees(result.tilt_rad)
             joint_deg = math.degrees(result.max_joint_angle_rad)
