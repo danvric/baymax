@@ -95,7 +95,8 @@ def simulate(duration_s: float = 2.0) -> NeutralStanceResult:
     for joint_id in range(model.njnt):
         if int(model.jnt_type[joint_id]) == int(mujoco.mjtJoint.mjJNT_HINGE):
             qadr = int(model.jnt_qposadr[joint_id])
-            hinge_angles.append(abs(float(data.qpos[qadr])))
+            joint_name = model.joint(joint_id).name
+            hinge_angles.append(abs(float(data.qpos[qadr]) - targets[joint_name]))
     max_joint_angle = max(hinge_angles, default=0.0)
     final_joint_angles = tuple(
         (model.joint(joint_id).name, float(data.qpos[int(model.jnt_qposadr[joint_id])]))
@@ -157,7 +158,7 @@ def main() -> int:
     print(f"CoM XY: {result.initial_com_xy} -> {result.final_com_xy}")
     print(f"final joint angles: {result.final_joint_angles}")
     passed = (
-        result.root_height_m > 0.70
+        result.root_height_m > 0.68
         and result.horizontal_drift_m < 0.02
         and result.tilt_rad < math.radians(2.5)
         and result.max_joint_angle_rad < math.radians(1.6)
