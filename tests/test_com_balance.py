@@ -9,12 +9,12 @@ class CoMBalanceTests(unittest.TestCase):
     def run_case(self, force_x_n: float, force_y_n: float):
         return simulate(
             duration_s=2.0,
-            com_pitch_gain_rad_m=2.0,
-            com_pitch_rate_gain_rad_s_m=1.5,
-            com_roll_gain_rad_m=20.0,
-            com_roll_rate_gain_rad_s_m=1.5,
+            com_pitch_gain_rad_m=5.0,
+            com_pitch_rate_gain_rad_s_m=0.0,
+            com_roll_gain_rad_m=2.0,
+            com_roll_rate_gain_rad_s_m=0.5,
             com_pitch_sign=-1,
-            com_roll_sign=-1,
+            com_roll_sign=1,
             disturbance_force_x_n=force_x_n,
             disturbance_force_y_n=force_y_n,
             disturbance_start_s=0.35,
