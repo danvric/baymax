@@ -1,13 +1,14 @@
 # 仿真工程（MuJoCo）
 
-本目录包含 15 DOF 简化双足模型、模型检查脚本、1D/2D 低算力 LIPM 原型、零扰动 MuJoCo 接触检查，以及旧控制基线。
+本目录包含15 DOF主基线、独立17 DOF ankle-roll实验模型、低算力LIPM、MuJoCo接触与控制诊断、腿部IK及规划原型。
 
 ## 目录
 
 ```
 sim/
 ├── baymax.xml            position 伺服版模型
-├── baymax_torque.xml     motor 力矩执行器版（髋/膝 ±180 Nm）
+├── baymax_torque.xml     15 DOF主基线motor力矩执行器模型（髋/膝 ±180 Nm）
+├── baymax_torque_17dof.xml  实验模型：增加左右ankle-roll，不替代主基线
 ├── inspect_model.py      模型检查：DOF / 质量 / CoM / 关节轴 / 脚底高度
 ├── lipm_balance.py       1D LIPM 低算力数学原型（非实体/全身仿真）
 ├── lipm_balance_2d.py    2D LIPM：按 XML 脚底盒约束 X/Y ZMP（非步态仿真）
@@ -17,7 +18,7 @@ sim/
 ├── torque_balance.py     髋姿态力矩反馈的小扰动恢复原型（非全身控制）
 ├── footstep_planner.py   LIPM capture-point 单步落脚点几何规划
 ├── swing_trajectory.py   五次多项式摆动脚运动学参考
-├── leg_ik.py             四关节足端逆运动学与脚底倾斜诊断
+├── leg_ik.py             自动适配15 DOF四关节/17 DOF五关节腿部IK与脚底姿态诊断
 ├── actuator_response.py  悬空单关节 +1 Nm 反作用方向审计
 ├── tune_torque_balance.py 小扰动力矩姿态反馈增益扫描
 ├── com_balance.py        CoM 偏移/线速度启发式髋目标控制实验
@@ -52,6 +53,8 @@ python sim/com_balance.py
 python sim/torque_balance.py
 python sim/tune_com_balance.py
 python sim/leg_ik.py
+python sim/leg_ik.py --lateral -0.03
+python sim/leg_ik.py --model 17dof --lateral -0.03
 python -m unittest discover -s tests -v
 ```
 
@@ -74,7 +77,7 @@ python stand.py
 - `actuator_response.py` 关闭重力、将机器人悬空，逐路施加 +1 Nm，输出浮动基座角加速度变化；这是关节反作用方向审计，不是控制仿真。
 - `tune_torque_balance.py` 扫描髋姿态控制增益并报告扰动幅值边界；参数是当前简化模型的仿真初值，不得直接作为实体机器人增益。
 - `com_balance.py` 在姿态控制上加入启发式 CoM 偏移/子树 CoM 线速度项；回归包含整机 CoM 点外力和 pelvis body 外力两种工况。前者隔离纯平移效应，后者会同时引入相对整机 CoM 的附加力矩，更接近推本体，但仍不是躯干外壳表面的精确施力。两者都不是 LIPM-ZMP 全身控制。
-- `leg_ik.py` 对一个脚端目标求解髋 pitch/roll、膝、踝四个角度；以 foot box 中心为 XYZ 目标，同时约束前后方向脚底倾角。由于没有 ankle-roll，横向位移即使位置可达，也可能需要脚底侧倾；结果会显式返回 sole tilt，不会将其伪装成平脚可达。
+- `leg_ik.py` 自动检测模型是否有ankle-roll：15 DOF主基线用髋pitch/roll、膝、踝pitch四关节求解；17 DOF实验模型另加入踝roll，使脚底中心XYZ和两个方向的脚底法向量都可被约束。当前同一3cm横向目标下，15 DOF脚底倾斜2.546°，17 DOF约0.021°；这是IK运动学对照，不是单脚站立/步行证明。
 - `wrench_response.py` 验证
 - `stand.py` 是固定关节目标的位置伺服失败基线；它打印的末态伺服力矩不是静态关节重力矩，也不是动态峰值。
 - XML 当前采用机器人坐标 +X 向左、+Y 向前、+Z 向上；pitch 绕 X，roll 绕 Y。脚底盒半尺寸为 0.17×0.20×0.05 m，零位形底面 z=0，小腿胶囊最低 z≈0.09 m；双脚支撑凸包约 0.70×0.40 m。回归测试覆盖正向关节运动和仅有的脚底—地面接触对。中立位 position 模型 2 秒零扰动检查和第一版髋姿态小/中扰动恢复测试通过；CoM 反馈目前只是启发式髋目标修正，完整 LIPM/ZMP 预览、横向 CoM 主动控制、单脚支撑和步态仍未通过验收。
