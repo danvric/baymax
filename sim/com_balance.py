@@ -217,22 +217,49 @@ def simulate(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Run exploratory CoM-aware torque balance from neutral stand.")
+    parser = argparse.ArgumentParser(description="Run CoM-aware torque balance under a selectable horizontal push.")
     parser.add_argument("--duration", type=float, default=2.0)
     parser.add_argument("--force-x", type=float, default=0.0)
     parser.add_argument("--force-y", type=float, default=0.0)
+    parser.add_argument(
+        "--force-location",
+        choices=("system-com", "pelvis"),
+        default="system-com",
+        help="apply the wrench at the whole-system CoM or directly to the pelvis body",
+    )
+    parser.add_argument("--pitch-gain", type=float, default=5.0)
+    parser.add_argument("--roll-gain", type=float, default=2.0)
+    parser.add_argument("--pitch-rate-gain", type=float, default=0.0)
+    parser.add_argument("--roll-rate-gain", type=float, default=0.5)
+    parser.add_argument("--pitch-sign", type=int, choices=(-1, 1), default=-1)
+    parser.add_argument("--roll-sign", type=int, choices=(-1, 1), default=1)
+    parser.add_argument("--push-start", type=float, default=0.35)
+    parser.add_argument("--push-duration", type=float, default=0.05)
     args = parser.parse_args()
     result = simulate(
         duration_s=args.duration,
+        com_pitch_gain_rad_m=args.pitch_gain,
+        com_roll_gain_rad_m=args.roll_gain,
+        com_pitch_rate_gain_rad_s_m=args.pitch_rate_gain,
+        com_roll_rate_gain_rad_s_m=args.roll_rate_gain,
+        com_pitch_sign=args.pitch_sign,
+        com_roll_sign=args.roll_sign,
         disturbance_force_x_n=args.force_x,
         disturbance_force_y_n=args.force_y,
+        force_at_system_com=(args.force_location == "system-com"),
+        disturbance_start_s=args.push_start,
+        disturbance_duration_s=args.push_duration,
     )
     print("=== CoM-aware torque balance from bent-knee neutral stand ===")
+    print(f"force location: {args.force_location}")
+    print(f"applied force X/Y: {args.force_x:.3f}/{args.force_y:.3f} N for {args.push_duration:.3f} s")
     print(f"final pitch/roll: {math.degrees(result.final_pitch_rad):.3f} / {math.degrees(result.final_roll_rad):.3f} deg")
+    print(f"peak tilt: {math.degrees(result.peak_tilt_rad):.3f} deg")
     print(f"final CoM offset: {result.final_com_offset_x_m:.5f} / {result.final_com_offset_y_m:.5f} m")
     print(f"final CoM velocity: {result.final_com_velocity_x_m_s:.4f} / {result.final_com_velocity_y_m_s:.4f} m/s")
     print(f"root drift: {result.root_drift_m:.4f} m; root z: {result.final_root_height_m:.4f} m")
-    print(f"actuator saturation steps: {result.saturation_steps}")
+    print(f"peak torque: {result.peak_abs_torque_nm:.2f} Nm; saturation steps: {result.saturation_steps}")
+    print(f"left/right foot contact: {result.left_foot_contact}/{result.right_foot_contact}")
     print("result:", "RECOVERED" if result.recovered else "NOT RECOVERED")
     return 0
 
