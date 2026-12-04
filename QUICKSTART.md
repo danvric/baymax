@@ -72,6 +72,7 @@ python sim\leg_ik.py
 python sim\leg_ik.py --lateral -0.03
 python sim\leg_ik.py --model 17dof --lateral -0.03
 python sim\single_support.py
+python sim\com_balance.py --force-location pelvis --force-y 2.5
 ```
 
 以上命令分别做：
