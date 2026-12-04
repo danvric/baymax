@@ -28,7 +28,7 @@ class FootstepPlannerTests(unittest.TestCase):
             stance_foot_y_m=0.06,
             com_x_m=0.16,
             com_y_m=0.0,
-            com_velocity_x_m=0.10,
+            com_velocity_x_m_s=0.10,
             com_velocity_y_m_s=0.0,
         )
         self.assertEqual(plan.next_side, "left")
