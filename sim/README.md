@@ -16,6 +16,9 @@ sim/
 ├── torque_balance.py     髋姿态力矩反馈的小扰动恢复原型（非全身控制）
 ├── actuator_response.py  悬空单关节 +1 Nm 反作用方向审计
 ├── tune_torque_balance.py 小扰动力矩姿态反馈增益扫描
+├── com_balance.py        CoM 偏移/线速度启发式髋目标控制实验
+├── tune_com_balance.py   整机 CoM 水平外力工况与增益扫描
+├── wrench_response.py    MuJoCo 外力/力矩分量方向审计
 ├── stand.py              旧位置伺服失败基线（非静态载荷求解）
 ├── stand_balance.py      基础 P 反馈旧基线
 ├── controller_stand.py   踝-髋策略旧基线
@@ -41,6 +44,7 @@ python sim/lipm_balance_2d.py
 python sim/neutral_stance.py
 python sim/torque_pd.py
 python sim/torque_balance.py
+python sim/tune_com_balance.py
 python -m unittest discover -s tests -v
 ```
 
@@ -62,5 +66,7 @@ python stand.py
 - `torque_balance.py` 通过髋 pitch/roll 目标角跟踪躯干姿态和角速度，对指定短时外部力矩扰动进行恢复试验。当前第一版通过 X/Y 双轴各 0.75 Nm、50 ms 的回归；不包含 CoM/ZMP 全身控制、单脚支撑、摆腿或步态状态机。
 - `actuator_response.py` 关闭重力、将机器人悬空，逐路施加 +1 Nm，输出浮动基座角加速度变化；这是关节反作用方向审计，不是控制仿真。
 - `tune_torque_balance.py` 扫描髋姿态控制增益并报告扰动幅值边界；参数是当前简化模型的仿真初值，不得直接作为实体机器人增益。
+- `com_balance.py` 在姿态控制上加入启发式 CoM 偏移/子树 CoM 线速度项；`tune_com_balance.py` 使用 `mj_applyFT` 在整机 CoM 上施加短时水平力，扫描反馈增益。双轴各 7.5 N、50 ms 的自动测试通过；10 N/轴接近漂移限值，不作为正式回归范围。该工况不是真实躯干受推，也不是 LIPM-ZMP 全身控制。
+- `wrench_response.py` 验证 `xfrc_applied` 的前三项为 X/Y/Z 外力、后三项为 X/Y/Z 力矩，避免扰动注入索引错误。
 - `stand.py` 是固定关节目标的位置伺服失败基线；它打印的末态伺服力矩不是静态关节重力矩，也不是动态峰值。
-- XML 当前采用机器人坐标 +X 向左、+Y 向前、+Z 向上；pitch 绕 X，roll 绕 Y。脚底盒半尺寸为 0.17×0.20×0.05 m，零位形底面 z=0，小腿胶囊最低 z≈0.09 m；双脚支撑凸包约 0.70×0.40 m。回归测试覆盖正向关节运动和仅有的脚底—地面接触对。中立位 position 模型 2 秒零扰动检查和第一版髋姿态小/中扰动恢复测试通过；完整 CoM/ZMP 平衡、单脚支撑和步态仍未通过验收。
+- XML 当前采用机器人坐标 +X 向左、+Y 向前、+Z 向上；pitch 绕 X，roll 绕 Y。脚底盒半尺寸为 0.17×0.20×0.05 m，零位形底面 z=0，小腿胶囊最低 z≈0.09 m；双脚支撑凸包约 0.70×0.40 m。回归测试覆盖正向关节运动和仅有的脚底—地面接触对。中立位 position 模型 2 秒零扰动检查和第一版髋姿态小/中扰动恢复测试通过；CoM 反馈目前只是启发式髋目标修正，完整 LIPM/ZMP 预览、横向 CoM 主动控制、单脚支撑和步态仍未通过验收。
