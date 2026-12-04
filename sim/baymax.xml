@@ -14,6 +14,7 @@
     <light diffuse=".7 .7 .7" pos="0 0 4" dir="0 0 -1"/>
     <geom name="floor" type="plane" size="3 3 0.05" condim="3"/>
 
+    <!-- Robot frame: +X left, +Y forward, +Z up; pitch axes are X, roll axes are Y. -->
     <body name="pelvis" pos="0 0 0.72">
       <freejoint name="root"/>
       <inertial pos="0 0 -0.05" mass="11.5" diaginertia="0.28 0.28 0.22"/>
@@ -36,14 +37,14 @@
 
         <!-- Left Arm -->
         <body name="L_sh" pos="0.30 0 0.30">
-          <joint name="L_sh_pitch" type="hinge" axis="0 1 0" range="-2.5 2.0"/>
+          <joint name="L_sh_pitch" type="hinge" axis="1 0 0" range="-2.5 2.0"/>
           <inertial pos="0 0 -0.1" mass="0.2" diaginertia="0.005 0.005 0.004"/>
           <body name="L_up" pos="0 0 -0.16">
-            <joint name="L_sh_roll" type="hinge" axis="1 0 0" range="-1.5 1.5"/>
+            <joint name="L_sh_roll" type="hinge" axis="0 1 0" range="-1.5 1.5"/>
             <inertial pos="0 0 -0.08" mass="1.2" diaginertia="0.020 0.020 0.010"/>
             <geom name="L_up_g" type="capsule" size="0.11 0.16" pos="0 0 -0.08" rgba="0.94 0.94 0.96 1"/>
             <body name="L_el" pos="0 0 -0.16">
-              <joint name="L_elbow" type="hinge" axis="0 1 0" range="-2.2 0.3"/>
+              <joint name="L_elbow" type="hinge" axis="1 0 0" range="-2.2 0.3"/>
               <inertial pos="0 0 -0.08" mass="0.8" diaginertia="0.012 0.012 0.008"/>
               <geom name="L_el_g" type="capsule" size="0.10 0.15" pos="0 0 -0.10" rgba="0.94 0.94 0.96 1"/>
             </body>
@@ -52,14 +53,14 @@
 
         <!-- Right Arm -->
         <body name="R_sh" pos="-0.30 0 0.30">
-          <joint name="R_sh_pitch" type="hinge" axis="0 1 0" range="-2.5 2.0"/>
+          <joint name="R_sh_pitch" type="hinge" axis="1 0 0" range="-2.5 2.0"/>
           <inertial pos="0 0 -0.1" mass="0.2" diaginertia="0.005 0.005 0.004"/>
           <body name="R_up" pos="0 0 -0.16">
-            <joint name="R_sh_roll" type="hinge" axis="1 0 0" range="-1.5 1.5"/>
+            <joint name="R_sh_roll" type="hinge" axis="0 1 0" range="-1.5 1.5"/>
             <inertial pos="0 0 -0.08" mass="1.2" diaginertia="0.020 0.020 0.010"/>
             <geom name="R_up_g" type="capsule" size="0.11 0.16" pos="0 0 -0.08" rgba="0.94 0.94 0.96 1"/>
             <body name="R_el" pos="0 0 -0.16">
-              <joint name="R_elbow" type="hinge" axis="0 1 0" range="-2.2 0.3"/>
+              <joint name="R_elbow" type="hinge" axis="1 0 0" range="-2.2 0.3"/>
               <inertial pos="0 0 -0.08" mass="0.8" diaginertia="0.012 0.012 0.008"/>
               <geom name="R_el_g" type="capsule" size="0.10 0.15" pos="0 0 -0.10" rgba="0.94 0.94 0.96 1"/>
             </body>
@@ -69,19 +70,19 @@
 
       <!-- Left Leg -->
       <body name="L_hip" pos="0.18 0 0">
-        <joint name="L_hip_pitch" type="hinge" axis="0 1 0" range="-1.5 1.5"/>
+        <joint name="L_hip_pitch" type="hinge" axis="1 0 0" range="-1.5 1.5"/>
         <inertial pos="0 0 -0.1" mass="0.2" diaginertia="0.005 0.005 0.004"/>
         <body name="L_thigh" pos="0 0 -0.18">
-          <joint name="L_hip_roll" type="hinge" axis="1 0 0" range="-0.8 0.8"/>
+          <joint name="L_hip_roll" type="hinge" axis="0 1 0" range="-0.8 0.8"/>
           <inertial pos="0 0 -0.18" mass="2.8" diaginertia="0.070 0.070 0.030"/>
           <geom name="L_thigh_g" type="capsule" size="0.14 0.18" pos="0 0 -0.18" rgba="0.93 0.93 0.95 1"/>
           <body name="L_knee" pos="0 0 -0.18">
-            <joint name="L_knee" type="hinge" axis="0 1 0" range="-2.4 0.2"/>
+            <joint name="L_knee" type="hinge" axis="1 0 0" range="-2.4 0.2"/>
             <inertial pos="0 0 -0.12" mass="0.2" diaginertia="0.006 0.006 0.004"/>
             <body name="L_shin" pos="0 0 -0.15">
-              <joint name="L_ankle" type="hinge" axis="0 1 0" range="-0.8 0.8"/>
+              <joint name="L_ankle" type="hinge" axis="1 0 0" range="-0.8 0.8"/>
               <inertial pos="0 0 -0.12" mass="2.2" diaginertia="0.050 0.050 0.025"/>
-              <geom name="L_shin_g" type="capsule" size="0.12 0.15" pos="0 0 -0.12" rgba="0.93 0.93 0.95 1"/>
+              <geom name="L_shin_g" type="capsule" size="0.12 0.075" pos="0 0 0.075" rgba="0.93 0.93 0.95 1"/>
               <geom name="L_foot_g" type="box" size="0.22 0.20 0.05" pos="0 0.06 -0.10" friction="1.5 0.1 0.02" rgba="0.90 0.90 0.92 1"/>
             </body>
           </body>
@@ -90,19 +91,19 @@
 
       <!-- Right Leg -->
       <body name="R_hip" pos="-0.18 0 0">
-        <joint name="R_hip_pitch" type="hinge" axis="0 1 0" range="-1.5 1.5"/>
+        <joint name="R_hip_pitch" type="hinge" axis="1 0 0" range="-1.5 1.5"/>
         <inertial pos="0 0 -0.1" mass="0.2" diaginertia="0.005 0.005 0.004"/>
         <body name="R_thigh" pos="0 0 -0.18">
-          <joint name="R_hip_roll" type="hinge" axis="1 0 0" range="-0.8 0.8"/>
+          <joint name="R_hip_roll" type="hinge" axis="0 1 0" range="-0.8 0.8"/>
           <inertial pos="0 0 -0.18" mass="2.8" diaginertia="0.070 0.070 0.030"/>
           <geom name="R_thigh_g" type="capsule" size="0.14 0.18" pos="0 0 -0.18" rgba="0.93 0.93 0.95 1"/>
           <body name="R_knee" pos="0 0 -0.18">
-            <joint name="R_knee" type="hinge" axis="0 1 0" range="-2.4 0.2"/>
+            <joint name="R_knee" type="hinge" axis="1 0 0" range="-2.4 0.2"/>
             <inertial pos="0 0 -0.12" mass="0.2" diaginertia="0.006 0.006 0.004"/>
             <body name="R_shin" pos="0 0 -0.15">
-              <joint name="R_ankle" type="hinge" axis="0 1 0" range="-0.8 0.8"/>
+              <joint name="R_ankle" type="hinge" axis="1 0 0" range="-0.8 0.8"/>
               <inertial pos="0 0 -0.12" mass="2.2" diaginertia="0.050 0.050 0.025"/>
-              <geom name="R_shin_g" type="capsule" size="0.12 0.15" pos="0 0 -0.12" rgba="0.93 0.93 0.95 1"/>
+              <geom name="R_shin_g" type="capsule" size="0.12 0.075" pos="0 0 0.075" rgba="0.93 0.93 0.95 1"/>
               <geom name="R_foot_g" type="box" size="0.22 0.20 0.05" pos="0 0.06 -0.10" friction="1.5 0.1 0.02" rgba="0.90 0.90 0.92 1"/>
             </body>
           </body>
