@@ -26,6 +26,7 @@ LEG_JOINT_SUFFIXES = ("hip_pitch", "hip_roll", "knee", "ankle")
 @dataclass(frozen=True)
 class LegIKResult:
     side: str
+    has_ankle_roll: bool
     target_xyz_m: tuple[float, float, float]
     achieved_xyz_m: tuple[float, float, float]
     position_error_m: float
@@ -83,11 +84,20 @@ def solve_leg_ik(
         if not math.isfinite(value) or value <= 0:
             raise ValueError(f"{name} must be finite and greater than zero")
 
+    ankle_roll_id = int(
+        mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, f"{side}_ankle_roll")
+    )
+    has_ankle_roll = ankle_roll_id >= 0
+    joint_suffixes = (
+        ("hip_pitch", "hip_roll", "knee", "ankle_roll", "ankle")
+        if has_ankle_roll else LEG_JOINT_SUFFIXES
+    )
+
     joint_ids: list[int] = []
     qpos_addresses: list[int] = []
     dof_addresses: list[int] = []
     joint_names: list[str] = []
-    for suffix in LEG_JOINT_SUFFIXES:
+    for suffix in joint_suffixes:
         name = f"{side}_{suffix}"
         joint_id = int(
             mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, name)
@@ -118,9 +128,13 @@ def solve_leg_ik(
         position_error = target - point
         sagittal_error = -float(normal[1])
 
+        orientation_error = (
+            float(np.linalg.norm(normal[:2]))
+            if has_ankle_roll else abs(sagittal_error)
+        )
         if (
             float(np.linalg.norm(position_error)) <= position_tolerance_m
-            and abs(sagittal_error) <= math.sin(sagittal_tolerance_rad)
+            and orientation_error <= math.sin(sagittal_tolerance_rad)
         ):
             iterations_used = iteration
             break
@@ -134,14 +148,21 @@ def solve_leg_ik(
         normal_jacobian = np.column_stack([
             np.cross(jacr[:, dof], normal) for dof in dof_addresses
         ])
-        sagittal_jacobian = normal_jacobian[1:2, :]
+        if has_ankle_roll:
+            # The extra ankle-roll joint makes both sole-normal components controllable.
+            orientation_jacobian = normal_jacobian[:2, :]
+            orientation_error_vector = -normal[:2]
+        else:
+            # The 15-DOF model can constrain sagittal pitch but not lateral roll.
+            orientation_jacobian = normal_jacobian[1:2, :]
+            orientation_error_vector = np.asarray([sagittal_error])
         task_jacobian = np.vstack((
             position_jacobian,
-            weight * sagittal_jacobian,
+            weight * orientation_jacobian,
         ))
         task_error = np.concatenate((
             position_error,
-            np.asarray([weight * sagittal_error]),
+            weight * orientation_error_vector,
         ))
 
         # Damped least squares is well behaved near straight-leg singularities.
@@ -178,6 +199,7 @@ def solve_leg_ik(
     )
     return LegIKResult(
         side=side,
+        has_ankle_roll=has_ankle_roll,
         target_xyz_m=tuple(float(v) for v in target),
         achieved_xyz_m=tuple(float(v) for v in achieved),
         position_error_m=position_error_m,
@@ -198,12 +220,16 @@ def main() -> int:
         description="Solve a single leg's foot-center target from the neutral stance."
     )
     parser.add_argument("--side", choices=("L", "R"), default="L")
+    parser.add_argument("--model", choices=("15dof", "17dof"), default="15dof")
     parser.add_argument("--forward", type=float, default=0.04)
     parser.add_argument("--lateral", type=float, default=0.0)
     parser.add_argument("--vertical", type=float, default=0.03)
     args = parser.parse_args()
 
-    model_path = Path(__file__).with_name("baymax_torque.xml")
+    model_filename = (
+        "baymax_torque_17dof.xml" if args.model == "17dof" else "baymax_torque.xml"
+    )
+    model_path = Path(__file__).with_name(model_filename)
     model = mujoco.MjModel.from_xml_path(str(model_path))
     data = mujoco.MjData(model)
     load_neutral_stand(model, data)
@@ -218,13 +244,15 @@ def main() -> int:
     )
     result = solve_leg_ik(model, data, side=args.side, target_xyz_m=target)
 
-    print("=== Four-joint leg IK (single-leg kinematic test, not walking) ===")
+    solver_name = "Five-joint leg IK" if result.has_ankle_roll else "Four-joint leg IK"
+    print(f"=== {solver_name} (single-leg kinematic test, not walking) ===")
     print(f"target sole center: {result.target_xyz_m}")
     print(f"achieved sole center: {result.achieved_xyz_m}")
     print(f"position residual: {result.position_error_m:.6f} m")
     print(f"sole normal: {result.sole_normal_world}")
     print(f"sole tilt: {math.degrees(result.sole_tilt_rad):.3f} deg")
     print(f"position reached: {result.position_reached}")
+    print(f"ankle-roll available: {result.has_ankle_roll}")
     print(f"sagittal foot level: {result.sagittal_foot_level}")
     print(f"flat sole: {result.flat_sole}")
     print(f"joint angles: {result.joint_angles_rad}")
