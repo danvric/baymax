@@ -39,7 +39,7 @@ def simulate(
     kp_nm_rad: float = 150.0,
     kd_nm_s_rad: float = 12.0,
 ) -> TorqueHoldResult:
-    """Hold all joints at zero with torque PD; leave the floating root free."""
+    """Hold the canonical bent-knee neutral stance with torque PD."""
     for name, value in (
         ("duration_s", duration_s),
         ("kp_nm_rad", kp_nm_rad),
@@ -59,6 +59,7 @@ def simulate(
     left_foot_id = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "L_foot_g"))
     right_foot_id = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "R_foot_g"))
 
+    targets = load_neutral_stand(model, data)
     joints: list[tuple[str, int, int, int, float]] = []
     for name in JOINT_NAMES:
         joint_id = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, name))
@@ -75,7 +76,6 @@ def simulate(
             )
         )
 
-    targets = load_neutral_stand(model, data)
     initial_xy = data.qpos[root_qadr : root_qadr + 2].copy()
     peak_abs_torque = 0.0
 
