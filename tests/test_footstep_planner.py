@@ -32,7 +32,7 @@ class FootstepPlannerTests(unittest.TestCase):
             com_velocity_y_m_s=0.0,
         )
         self.assertEqual(plan.next_side, "left")
-        self.assertGreater(plan.target_x_m, plan.stance_foot_x_m if hasattr(plan, "stance_foot_x_m") else -0.18)
+        self.assertGreater(plan.target_x_m, -0.18)
 
     def test_capture_point_is_clipped_to_step_limits(self) -> None:
         plan = plan_capture_step(
