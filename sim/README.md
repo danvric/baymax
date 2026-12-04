@@ -17,6 +17,7 @@ sim/
 ├── torque_balance.py     髋姿态力矩反馈的小扰动恢复原型（非全身控制）
 ├── footstep_planner.py   LIPM capture-point 单步落脚点几何规划
 ├── swing_trajectory.py   五次多项式摆动脚运动学参考
+├── leg_ik.py             四关节足端逆运动学与脚底倾斜诊断
 ├── actuator_response.py  悬空单关节 +1 Nm 反作用方向审计
 ├── tune_torque_balance.py 小扰动力矩姿态反馈增益扫描
 ├── com_balance.py        CoM 偏移/线速度启发式髋目标控制实验
