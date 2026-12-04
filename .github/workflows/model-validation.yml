@@ -39,8 +39,10 @@ jobs:
       - name: Run model inspection
         run: make check
 
-      - name: Run low-cost LIPM demo
-        run: make check-lipm
+      - name: Run low-cost LIPM demos
+        run: |
+          make check-lipm
+          make check-lipm-2d
 
       - name: Reproduce legacy position-servo baseline (expected to fail)
         run: make stand-baseline
