@@ -12,17 +12,13 @@ from pathlib import Path
 
 import mujoco
 
+try:
+    from .stance import JOINT_NAMES, load_neutral_stand
+except ImportError:  # Running as: python sim/torque_pd.py
+    from stance import JOINT_NAMES, load_neutral_stand
+
 
 MODEL_PATH = Path(__file__).with_name("baymax_torque.xml")
-JOINT_NAMES = (
-    "head_yaw",
-    "L_sh_pitch", "L_sh_roll", "L_elbow",
-    "R_sh_pitch", "R_sh_roll", "R_elbow",
-    "L_hip_pitch", "L_hip_roll", "L_knee", "L_ankle",
-    "R_hip_pitch", "R_hip_roll", "R_knee", "R_ankle",
-)
-
-
 @dataclass(frozen=True)
 class TorqueHoldResult:
     duration_s: float
@@ -63,7 +59,7 @@ def simulate(
     left_foot_id = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "L_foot_g"))
     right_foot_id = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "R_foot_g"))
 
-    joints: list[tuple[str, int, int, int]] = []
+    joints: list[tuple[str, int, int, int, float]] = []
     for name in JOINT_NAMES:
         joint_id = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, name))
         actuator_id = int(
@@ -75,20 +71,19 @@ def simulate(
                 int(model.jnt_qposadr[joint_id]),
                 int(model.jnt_dofadr[joint_id]),
                 actuator_id,
+                targets[name],
             )
         )
 
-    mujoco.mj_resetData(model, data)
-    data.qpos[root_qadr : root_qadr + 3] = (0.0, 0.0, 0.72)
-    mujoco.mj_forward(model, data)
+    targets = load_neutral_stand(model, data)
     initial_xy = data.qpos[root_qadr : root_qadr + 2].copy()
     peak_abs_torque = 0.0
 
     for _ in range(steps):
-        for _, qadr, dadr, actuator_id in joints:
+        for _, qadr, dadr, actuator_id, target in joints:
             angle = float(data.qpos[qadr])
             velocity = float(data.qvel[dadr])
-            torque = -kp_nm_rad * angle - kd_nm_s_rad * velocity
+            torque = kp_nm_rad * (target - angle) - kd_nm_s_rad * velocity
             lower, upper = model.actuator_ctrlrange[actuator_id]
             torque = min(float(upper), max(float(lower), torque))
             data.ctrl[actuator_id] = torque
@@ -104,7 +99,10 @@ def simulate(
         float(horizontal[1] - initial_xy[1]),
     ))
 
-    joint_angles = [abs(float(data.qpos[qadr])) for _, qadr, _, _ in joints]
+    joint_angles = [
+        abs(float(data.qpos[qadr]) - target)
+        for _, qadr, _, _, target in joints
+    ]
     contacted = set()
     for i in range(data.ncon):
         contact = data.contact[i]
