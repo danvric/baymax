@@ -51,6 +51,7 @@ python sim/torque_balance.py --pitch-sign 1 --roll-sign 1
 python sim/com_balance.py
 python sim/torque_balance.py
 python sim/tune_com_balance.py
+python sim/leg_ik.py
 python -m unittest discover -s tests -v
 ```
 
