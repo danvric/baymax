@@ -4,6 +4,11 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
+try:
+    from .stance import load_neutral_stand
+except ImportError:  # Running as: python sim/inspect_model.py
+    from stance import load_neutral_stand
+
 
 MODEL_PATH = Path(__file__).with_name("baymax.xml")
 model = mujoco.MjModel.from_xml_path(str(MODEL_PATH))
@@ -15,7 +20,22 @@ print("total mass kg:", round(float(np.sum(model.body_mass)), 3))
 
 # Center of mass of the robot subtree (the world body is index 0).
 com = data.subtree_com[1]
-print("CoM xyz:", np.round(com, 3), " CoM height z:", round(float(com[2]), 3))
+print(
+    "default-qpos CoM xyz:",
+    np.round(com, 4),
+    " CoM height z:",
+    round(float(com[2]), 4),
+)
+
+neutral_data = mujoco.MjData(model)
+load_neutral_stand(model, neutral_data)
+neutral_com = neutral_data.subtree_com[1]
+print(
+    "neutral_stand CoM xyz:",
+    np.round(neutral_com, 4),
+    " CoM height z:",
+    round(float(neutral_com[2]), 4),
+)
 
 print("\nbody masses:")
 for i in range(model.nbody):
