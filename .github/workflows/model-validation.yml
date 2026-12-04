@@ -78,5 +78,8 @@ jobs:
       - name: Run swing-foot trajectory example
         run: make check-swing-trajectory
 
+      - name: Run leg inverse-kinematics example
+        run: make check-leg-ik
+
       - name: Reproduce legacy position-servo baseline (expected to fail)
         run: make stand-baseline
