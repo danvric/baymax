@@ -33,6 +33,13 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements-lite.txt
 
+      # Tune the exploratory controllers before enforcing their regression thresholds.
+      - name: Sweep low-compute torque balance gains
+        run: make check-balance-tune
+
+      - name: Sweep exploratory CoM feedback gains under pushes
+        run: make check-com-balance-tune
+
       - name: Run model and LIPM regression tests
         run: make test
 
@@ -59,9 +66,6 @@ jobs:
       - name: Audit actuator reaction directions
         run: make check-actuator-response
 
-      - name: Sweep low-compute torque balance gains
-        run: make check-balance-tune
-
       - name: Audit MuJoCo applied-wrench component directions
         run: make check-wrench-response
 
@@ -73,9 +77,6 @@ jobs:
 
       - name: Tune torque-PD neutral hold gains
         run: make check-torque-pd-tune
-
-      - name: Sweep exploratory CoM feedback gains under pushes
-        run: make check-com-balance-tune
 
       - name: Reproduce legacy position-servo baseline (expected to fail)
         run: make stand-baseline
