@@ -12,6 +12,10 @@ sim/
 ├── lipm_balance.py       1D LIPM 低算力数学原型（非实体/全身仿真）
 ├── lipm_balance_2d.py    2D LIPM：按 XML 脚底盒约束 X/Y ZMP（非步态仿真）
 ├── neutral_stance.py     MuJoCo 零扰动中立位接触检查（非平衡验收）
+├── torque_pd.py          15 路 motor 关节 PD 中立持角基线
+├── torque_balance.py     髋姿态力矩反馈的小扰动恢复原型（非全身控制）
+├── actuator_response.py  悬空单关节 +1 Nm 反作用方向审计
+├── tune_torque_balance.py 小扰动力矩姿态反馈增益扫描
 ├── stand.py              旧位置伺服失败基线（非静态载荷求解）
 ├── stand_balance.py      基础 P 反馈旧基线
 ├── controller_stand.py   踝-髋策略旧基线
@@ -35,6 +39,8 @@ python sim/inspect_model.py
 python sim/lipm_balance.py
 python sim/lipm_balance_2d.py
 python sim/neutral_stance.py
+python sim/torque_pd.py
+python sim/torque_balance.py
 python -m unittest discover -s tests -v
 ```
 
@@ -52,5 +58,9 @@ python stand.py
 - 当前模型检查覆盖关节/执行器拓扑、质量与 CoM 基线，不证明动态稳定。
 - `lipm_balance.py` 与 `lipm_balance_2d.py` 是解析式 LIPM 数学原型；2D 版本使用 XML 足底盒的地面投影，但不包含关节动力学、旋转支撑多边形、完整接触求解、执行器或步态状态机。
 - `neutral_stance.py` 只检查 position 模型在零扰动、中立角度下是否能保持短时双脚接触；不证明受扰恢复、单脚站立或步态可行。
+- `torque_pd.py` 检查 motor 力矩 PD 的零扰动持角。
+- `torque_balance.py` 通过髋 pitch/roll 目标角跟踪躯干姿态和角速度，对指定短时外部力矩扰动进行恢复试验。当前第一版通过 X/Y 双轴各 0.75 Nm、50 ms 的回归；不包含 CoM/ZMP 全身控制、单脚支撑、摆腿或步态状态机。
+- `actuator_response.py` 关闭重力、将机器人悬空，逐路施加 +1 Nm，输出浮动基座角加速度变化；这是关节反作用方向审计，不是控制仿真。
+- `tune_torque_balance.py` 扫描髋姿态控制增益并报告扰动幅值边界；参数是当前简化模型的仿真初值，不得直接作为实体机器人增益。
 - `stand.py` 是固定关节目标的位置伺服失败基线；它打印的末态伺服力矩不是静态关节重力矩，也不是动态峰值。
-- XML 当前采用机器人坐标 +X 向左、+Y 向前、+Z 向上；pitch 绕 X，roll 绕 Y。脚底盒半尺寸为 0.17×0.20×0.05 m，零位形底面 z=0，小腿胶囊最低 z≈0.09 m；双脚支撑凸包约 0.70×0.40 m。回归测试覆盖正向关节运动和仅有的脚底—地面接触对。中立位 position 模型 2 秒零扰动检查通过，但双足受扰平衡和步态仍未通过验收。
+- XML 当前采用机器人坐标 +X 向左、+Y 向前、+Z 向上；pitch 绕 X，roll 绕 Y。脚底盒半尺寸为 0.17×0.20×0.05 m，零位形底面 z=0，小腿胶囊最低 z≈0.09 m；双脚支撑凸包约 0.70×0.40 m。回归测试覆盖正向关节运动和仅有的脚底—地面接触对。中立位 position 模型 2 秒零扰动检查和第一版髋姿态小/中扰动恢复测试通过；完整 CoM/ZMP 平衡、单脚支撑和步态仍未通过验收。
