@@ -132,9 +132,11 @@ def simulate(
             data.xfrc_applied[pelvis_body_id, 3:5] = 0.0
 
         pitch_x, roll_y = _tilt_x_y(data.qpos[root_qadr + 3 : root_qadr + 7])
-        angular_velocity = data.qvel[root_dadr : root_dadr + 3]
-        pitch_rate_x = float(angular_velocity[0])
-        roll_rate_y = float(angular_velocity[1])
+        # MuJoCo free-joint qvel order is [vx, vy, vz, wx, wy, wz].
+        # Rotational rates are expressed in the free body's local frame.
+        angular_velocity_local = data.qvel[root_dadr + 3 : root_dadr + 6]
+        pitch_rate_x = float(angular_velocity_local[0])
+        roll_rate_y = float(angular_velocity_local[1])
 
         # Reactions at the two hip joints oppose the applied joint torques.
         # Split the requested body restoring moment evenly across the two hips.
