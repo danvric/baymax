@@ -1,0 +1,125 @@
+"""Short neutral-pose MuJoCo contact check.
+
+This is a zero-disturbance hold test for the position-actuated XML model.
+It is not a balance controller, perturbation-recovery test, or gait test.
+"""
+from __future__ import annotations
+
+import argparse
+import math
+from dataclasses import dataclass
+from pathlib import Path
+
+import mujoco
+
+
+ROOT = Path(__file__).resolve().parents[1]
+MODEL_PATH = ROOT / "sim" / "baymax.xml"
+
+
+@dataclass(frozen=True)
+class NeutralStanceResult:
+    duration_s: float
+    root_height_m: float
+    horizontal_drift_m: float
+    tilt_rad: float
+    max_joint_angle_rad: float
+    left_foot_contact: bool
+    right_foot_contact: bool
+    final_contacts: int
+
+
+def simulate(duration_s: float = 2.0) -> NeutralStanceResult:
+    if not math.isfinite(duration_s) or duration_s <= 0:
+        raise ValueError("duration_s must be finite and greater than zero")
+
+    model = mujoco.MjModel.from_xml_path(str(MODEL_PATH))
+    data = mujoco.MjData(model)
+    dt = float(model.opt.timestep)
+    steps = max(1, math.ceil(duration_s / dt))
+
+    root_joint = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, "root"))
+    root_qposadr = int(model.jnt_qposadr[root_joint])
+    floor_id = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "floor"))
+    left_foot_id = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "L_foot_g"))
+    right_foot_id = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "R_foot_g"))
+
+    mujoco.mj_forward(model, data)
+    initial_xy = data.qpos[root_qposadr : root_qposadr + 2].copy()
+
+    for _ in range(steps):
+        # Position actuators target the zero-angle neutral pose by default.
+        data.ctrl[:] = 0.0
+        mujoco.mj_step(model, data)
+
+    quaternion = data.qpos[root_qposadr + 3 : root_qposadr + 7]
+    qx = float(quaternion[1])
+    qy = float(quaternion[2])
+    tilt = 2.0 * math.asin(min(1.0, math.hypot(qx, qy)))
+
+    horizontal = data.qpos[root_qposadr : root_qposadr + 2]
+    drift = float(math.hypot(
+        float(horizontal[0] - initial_xy[0]),
+        float(horizontal[1] - initial_xy[1]),
+    ))
+
+    hinge_angles = []
+    for joint_id in range(model.njnt):
+        if int(model.jnt_type[joint_id]) == int(mujoco.mjtJoint.mjJNT_HINGE):
+            qadr = int(model.jnt_qposadr[joint_id])
+            hinge_angles.append(abs(float(data.qpos[qadr])))
+    max_joint_angle = max(hinge_angles, default=0.0)
+
+    contacted = set()
+    for i in range(data.ncon):
+        contact = data.contact[i]
+        pair = (int(contact.geom1), int(contact.geom2))
+        if floor_id in pair:
+            contacted.add(pair[1] if pair[0] == floor_id else pair[0])
+
+    return NeutralStanceResult(
+        duration_s=steps * dt,
+        root_height_m=float(data.qpos[root_qposadr + 2]),
+        horizontal_drift_m=drift,
+        tilt_rad=tilt,
+        max_joint_angle_rad=max_joint_angle,
+        left_foot_contact=left_foot_id in contacted,
+        right_foot_contact=right_foot_id in contacted,
+        final_contacts=int(data.ncon),
+    )
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Run a short zero-disturbance MuJoCo neutral-pose contact check."
+    )
+    parser.add_argument("--duration", type=float, default=2.0)
+    args = parser.parse_args()
+    try:
+        result = simulate(args.duration)
+    except ValueError as exc:
+        parser.error(str(exc))
+
+    print("=== Neutral-pose MuJoCo contact check (not a balance test) ===")
+    print(f"simulated duration: {result.duration_s:.3f} s")
+    print(f"pelvis/root height: {result.root_height_m:.4f} m")
+    print(f"horizontal root drift: {result.horizontal_drift_m:.6f} m")
+    print(f"root tilt: {math.degrees(result.tilt_rad):.4f} deg")
+    print(f"maximum joint deviation: {math.degrees(result.max_joint_angle_rad):.4f} deg")
+    print(f"left foot in floor contact: {result.left_foot_contact}")
+    print(f"right foot in floor contact: {result.right_foot_contact}")
+    print(f"final contact count: {result.final_contacts}")
+    passed = (
+        result.root_height_m > 0.70
+        and result.horizontal_drift_m < 0.01
+        and result.tilt_rad < math.radians(2.0)
+        and result.max_joint_angle_rad < math.radians(1.0)
+        and result.left_foot_contact
+        and result.right_foot_contact
+    )
+    print("result:", "PASS neutral hold" if passed else "FAIL neutral hold")
+    return 0 if passed else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
