@@ -39,6 +39,21 @@ print("\nmass=0 helper bodies:", bad)
 
 
 # Check neutral-pose foot contact geometry in world coordinates.
+print("\nleg kinematic chain:")
+for side in ("L", "R"):
+    anchors = {}
+    for suffix in ("hip_pitch", "hip_roll", "knee", "ankle"):
+        joint_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, f"{side}_{suffix}")
+        anchors[suffix] = data.xanchor[joint_id]
+    def distance(a, b):
+        return float(np.linalg.norm(anchors[a] - anchors[b]))
+    print(
+        f"  {side} hip pitch/roll axis separation={distance('hip_pitch','hip_roll'):.4f} m; "
+        f"thigh={distance('hip_roll','knee'):.4f} m; "
+        f"shin={distance('knee','ankle'):.4f} m; "
+        f"ankle height={float(anchors['ankle'][2]):.4f} m"
+    )
+
 print("\nneutral foot-ground geometry:")
 floor_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "floor")
 for side in ("L", "R"):
