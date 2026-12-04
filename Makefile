@@ -1,6 +1,6 @@
 PY ?= python3
 
-.PHONY: help setup setup-lite check check-lipm check-lipm-2d check-neutral stand stand-baseline test test-controller mesh clean
+.PHONY: help setup setup-lite check check-lipm check-lipm-2d check-neutral check-torque stand stand-baseline test test-controller mesh clean
 
 help:
 	@echo "make setup          安装完整开发依赖（含网格处理与可视化）"
@@ -10,6 +10,7 @@ help:
 	@echo "make check-lipm     运行低算力 1D LIPM 数学基线"
 	@echo "make check-lipm-2d  运行基于脚底几何的 2D LIPM 数学基线"
 	@echo "make check-neutral   运行 MuJoCo 零扰动中立位接触检查"
+	@echo "make check-torque    运行力矩 PD 零扰动持角基线"
 	@echo "make stand-baseline 旧位置伺服失败基线（不是站立/扭矩验收）"
 	@echo "make test-controller 跑旧控制基线"
 	@echo "make mesh           重新生成外形网格与三视图（需完整依赖）"
@@ -32,6 +33,9 @@ check-lipm-2d:
 
 check-neutral:
 	$(PY) sim/neutral_stance.py
+
+check-torque:
+	$(PY) sim/torque_pd.py
 
 stand: stand-baseline
 
