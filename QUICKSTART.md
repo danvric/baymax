@@ -68,6 +68,7 @@ python sim\neutral_stance.py
 python sim\torque_pd.py
 python sim\torque_balance.py
 python sim\tune_com_balance.py
+python sim\leg_ik.py
 ```
 
 以上命令分别做：
