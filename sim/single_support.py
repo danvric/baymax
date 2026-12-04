@@ -17,8 +17,12 @@ from dataclasses import dataclass
 import mujoco
 import numpy as np
 
-from sim.leg_ik import LegIKResult, solve_leg_ik
-from sim.stance import load_neutral_stand
+try:
+    from .leg_ik import LegIKResult, solve_leg_ik
+    from .stance import load_neutral_stand
+except ImportError:  # Running as: python sim/single_support.py
+    from leg_ik import LegIKResult, solve_leg_ik
+    from stance import load_neutral_stand
 
 
 JOINTS_17 = (
