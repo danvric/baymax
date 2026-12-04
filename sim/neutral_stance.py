@@ -12,6 +12,11 @@ from pathlib import Path
 
 import mujoco
 
+try:
+    from .stance import JOINT_NAMES, load_neutral_stand
+except ImportError:  # Running as: python sim/neutral_stance.py
+    from stance import JOINT_NAMES, load_neutral_stand
+
 
 ROOT = Path(__file__).resolve().parents[1]
 MODEL_PATH = ROOT / "sim" / "baymax.xml"
@@ -52,6 +57,14 @@ def simulate(duration_s: float = 2.0) -> NeutralStanceResult:
     left_foot_id = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "L_foot_g"))
     right_foot_id = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "R_foot_g"))
 
+    targets = load_neutral_stand(model, data)
+    for name in JOINT_NAMES:
+        actuator_id = int(mujoco.mj_name2id(
+            model, mujoco.mjtObj.mjOBJ_ACTUATOR, f"{name}_mj"
+        ))
+        if actuator_id < 0:
+            raise ValueError(f"MuJoCo model is missing actuator for {name!r}")
+        data.ctrl[actuator_id] = targets[name]
     mujoco.mj_forward(model, data)
     initial_xy = data.qpos[root_qposadr : root_qposadr + 2].copy()
     initial_com_xy = data.subtree_com[1, :2].copy()
@@ -64,8 +77,7 @@ def simulate(duration_s: float = 2.0) -> NeutralStanceResult:
         initial_contact_pairs.append(f"{name1} <-> {name2}")
 
     for _ in range(steps):
-        # Position actuators target the zero-angle neutral pose by default.
-        data.ctrl[:] = 0.0
+        # Position actuators hold the canonical bent-knee neutral keyframe.
         mujoco.mj_step(model, data)
 
     quaternion = data.qpos[root_qposadr + 3 : root_qposadr + 7]
