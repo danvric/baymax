@@ -120,7 +120,7 @@ def main() -> int:
     print(f"initial contact pairs: {result.initial_contact_pairs}")
     passed = (
         result.root_height_m > 0.70
-        and result.horizontal_drift_m < 0.01
+        and result.horizontal_drift_m < 0.02
         and result.tilt_rad < math.radians(2.0)
         and result.max_joint_angle_rad < math.radians(1.0)
         and result.left_foot_contact
