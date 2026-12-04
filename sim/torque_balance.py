@@ -1,7 +1,8 @@
 """Exploratory torque-space torso attitude feedback test.
 
-The controller combines joint-space PD holding with a low-complexity hip
-attitude loop. A brief external torso torque is applied to test recovery.
+The controller combines joint-space PD holding with hip-pitch/roll targets
+that track measured torso tilt and angular rate. A brief external torso torque
+is applied to test recovery.
 This is a research baseline, not a validated robot controller.
 """
 from __future__ import annotations
@@ -138,23 +139,29 @@ def simulate(
         pitch_rate_x = float(angular_velocity_local[0])
         roll_rate_y = float(angular_velocity_local[1])
 
-        # Reactions at the two hip joints oppose the applied joint torques.
-        # Split the requested body restoring moment evenly across the two hips.
-        pitch_command = pitch_sign * (
-            pitch_kp_nm_rad * pitch_x + pitch_kd_nm_s_rad * pitch_rate_x
-        ) * 0.5
-        roll_command = roll_sign * (
-            roll_kp_nm_rad * roll_y + roll_kd_nm_s_rad * roll_rate_y
-        ) * 0.5
-
         for name, qadr, dadr, actuator_id in joints:
             angle = float(data.qpos[qadr])
             velocity = float(data.qvel[dadr])
-            torque = -joint_kp_nm_rad * angle - joint_kd_nm_s_rad * velocity
+
+            # The hip joints compensate trunk rotation by tracking a joint
+            # target that keeps the lower limbs closer to vertical in world.
+            # Their target rates include the measured root angular velocity.
             if name in ("L_hip_pitch", "R_hip_pitch"):
-                torque += pitch_command
+                desired = pitch_sign * pitch_x
+                desired_rate = pitch_sign * pitch_rate_x
+                torque = (
+                    pitch_kp_nm_rad * (desired - angle)
+                    + pitch_kd_nm_s_rad * (desired_rate - velocity)
+                )
             elif name in ("L_hip_roll", "R_hip_roll"):
-                torque += roll_command
+                desired = roll_sign * roll_y
+                desired_rate = roll_sign * roll_rate_y
+                torque = (
+                    roll_kp_nm_rad * (desired - angle)
+                    + roll_kd_nm_s_rad * (desired_rate - velocity)
+                )
+            else:
+                torque = -joint_kp_nm_rad * angle - joint_kd_nm_s_rad * velocity
 
             lower, upper = model.actuator_ctrlrange[actuator_id]
             clipped = min(float(upper), max(float(lower), torque))
