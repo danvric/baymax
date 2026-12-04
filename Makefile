@@ -1,6 +1,6 @@
 PY ?= python3
 
-.PHONY: help setup setup-lite check check-lipm check-lipm-2d check-neutral check-torque check-balance-diagnostic check-balance-sweep check-actuator-response check-balance-tune check-balance-stress stand stand-baseline test test-controller mesh clean
+.PHONY: help setup setup-lite check check-lipm check-lipm-2d check-neutral check-torque check-balance-diagnostic check-balance-sweep check-actuator-response check-balance-tune check-balance-stress check-com-balance-tune stand stand-baseline test test-controller mesh clean
 
 help:
 	@echo "make setup          安装完整开发依赖（含网格处理与可视化）"
@@ -16,6 +16,7 @@ help:
 	@echo "make check-actuator-response 审核各关节正力矩对机身的反作用方向"
 	@echo "make check-balance-tune      扫描小扰动恢复控制增益"
 	@echo "make check-balance-stress    扫描双轴扰动幅值（探索性）"
+	@echo "make check-com-balance-tune 扫描 CoM 位置/速度反馈增益"
 	@echo "make stand-baseline 旧位置伺服失败基线（不是站立/扭矩验收）"
 	@echo "make test-controller 跑旧控制基线"
 	@echo "make mesh           重新生成外形网格与三视图（需完整依赖）"
@@ -59,6 +60,9 @@ check-balance-tune:
 
 check-balance-stress:
 	$(PY) sim/tune_torque_balance.py
+
+check-com-balance-tune:
+	$(PY) sim/tune_com_balance.py
 
 stand: stand-baseline
 
