@@ -1,6 +1,6 @@
 # 仿真工程（MuJoCo）
 
-本目录包含 15 DOF 简化双足模型、模型检查脚本、旧控制基线，以及一个低算力 LIPM 数学原型。
+本目录包含 15 DOF 简化双足模型、模型检查脚本、1D/2D 低算力 LIPM 原型、零扰动 MuJoCo 接触检查，以及旧控制基线。
 
 ## 目录
 
@@ -8,8 +8,10 @@
 sim/
 ├── baymax.xml            position 伺服版模型
 ├── baymax_torque.xml     motor 力矩执行器版（髋/膝 ±180 Nm）
-├── inspect_model.py      模型检查：DOF / 质量 / CoM
+├── inspect_model.py      模型检查：DOF / 质量 / CoM / 关节轴 / 脚底高度
 ├── lipm_balance.py       1D LIPM 低算力数学原型（非实体/全身仿真）
+├── lipm_balance_2d.py    2D LIPM：按 XML 脚底盒约束 X/Y ZMP（非步态仿真）
+├── neutral_stance.py     MuJoCo 零扰动中立位接触检查（非平衡验收）
 ├── stand.py              旧位置伺服失败基线（非静态载荷求解）
 ├── stand_balance.py      基础 P 反馈旧基线
 ├── controller_stand.py   踝-髋策略旧基线
@@ -31,6 +33,8 @@ sim/
 ```bash
 python sim/inspect_model.py
 python sim/lipm_balance.py
+python sim/lipm_balance_2d.py
+python sim/neutral_stance.py
 python -m unittest discover -s tests -v
 ```
 
@@ -46,6 +50,7 @@ python stand.py
 ## 重要边界
 
 - 当前模型检查覆盖关节/执行器拓扑、质量与 CoM 基线，不证明动态稳定。
-- `lipm_balance.py` 仅为一维解析式 LIPM 示例；不包含 3D 支撑多边形、关节、接触动力学或执行器。
+- `lipm_balance.py` 与 `lipm_balance_2d.py` 是解析式 LIPM 数学原型；2D 版本使用 XML 足底盒的地面投影，但不包含关节动力学、旋转支撑多边形、完整接触求解、执行器或步态状态机。
+- `neutral_stance.py` 只检查 position 模型在零扰动、中立角度下是否能保持短时双脚接触；不证明受扰恢复、单脚站立或步态可行。
 - `stand.py` 是固定关节目标的位置伺服失败基线；它打印的末态伺服力矩不是静态关节重力矩，也不是动态峰值。
-- 当前没有任何脚本通过双足站立或步态验收。后续控制开发应先审计关节轴、坐标系和足底接触定义。
+- XML 当前采用机器人坐标 +X 向左、+Y 向前、+Z 向上；pitch 绕 X，roll 绕 Y。中立位足底盒底面 z=0，小腿胶囊不穿地；回归测试覆盖正向关节运动。双足受扰平衡和步态仍未通过验收。
