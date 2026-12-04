@@ -40,6 +40,9 @@ jobs:
       - name: Sweep exploratory CoM feedback gains under pushes
         run: make check-com-balance-tune
 
+      - name: Tune torque-PD neutral hold gains
+        run: make check-torque-pd-tune
+
       - name: Run model and LIPM regression tests
         run: make test
 
@@ -74,9 +77,6 @@ jobs:
 
       - name: Run swing-foot trajectory example
         run: make check-swing-trajectory
-
-      - name: Tune torque-PD neutral hold gains
-        run: make check-torque-pd-tune
 
       - name: Reproduce legacy position-servo baseline (expected to fail)
         run: make stand-baseline
