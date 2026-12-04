@@ -194,6 +194,17 @@ class ModelRegressionTests(unittest.TestCase):
                         f"{side} foot should contact the ground in the neutral pose",
                     )
 
+                expected_contact_pairs = {
+                    frozenset((floor_id, named_id(model, mujoco.mjtObj.mjOBJ_GEOM, "L_foot_g"))),
+                    frozenset((floor_id, named_id(model, mujoco.mjtObj.mjOBJ_GEOM, "R_foot_g"))),
+                }
+                self.assertEqual(
+                    contact_pairs,
+                    expected_contact_pairs,
+                    "neutral pose must contain only the two intended foot-floor contact pairs; "
+                    "simplified body proxies must not self-collide",
+                )
+
     def test_floor_and_both_feet_have_collision_geometries(self) -> None:
         model = self.load_model("torque")
         for geom_name in CONTACT_GEOMS:
