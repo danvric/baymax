@@ -1,6 +1,6 @@
 PY ?= python3
 
-.PHONY: help setup setup-lite check check-lipm check-lipm-2d check-neutral check-torque check-balance-diagnostic check-balance-sweep check-actuator-response check-balance-tune check-balance-stress check-com-balance-tune check-wrench-response check-footstep-planner check-swing-trajectory check-torque-pd-tune check-leg-ik check-leg-ik-lateral check-leg-ik-17dof check-leg-ik-17dof-lateral stand stand-baseline test test-controller mesh clean
+.PHONY: help setup setup-lite check check-lipm check-lipm-2d check-neutral check-torque check-balance-diagnostic check-balance-sweep check-actuator-response check-balance-tune check-balance-stress check-com-balance-tune check-wrench-response check-footstep-planner check-swing-trajectory check-torque-pd-tune check-leg-ik check-leg-ik-lateral check-leg-ik-17dof check-leg-ik-17dof-lateral check-single-support stand stand-baseline test test-controller mesh clean
 
 help:
 	@echo "make setup          安装完整开发依赖（含网格处理与可视化）"
@@ -24,6 +24,7 @@ help:
 	@echo "make check-leg-ik-lateral 对比 15 DOF 横向落脚与脚底倾斜"
 	@echo "make check-leg-ik-17dof   运行实验 17 DOF 腿部逆运动学"
 	@echo "make check-leg-ik-17dof-lateral 对比 17 DOF 横向落脚与脚底姿态"
+	@echo "make check-single-support 运行 17 DOF 单脚支撑动力学探针"
 	@echo "make check-torque-pd-tune 扫描力矩 PD 中立持角增益"
 	@echo "make stand-baseline 旧位置伺服失败基线（不是站立/扭矩验收）"
 	@echo "make test-controller 跑旧控制基线"
@@ -92,6 +93,9 @@ check-leg-ik-17dof:
 
 check-leg-ik-17dof-lateral:
 	$(PY) sim/leg_ik.py --model 17dof --lateral -0.03
+
+check-single-support:
+	$(PY) sim/single_support.py
 
 check-torque-pd-tune:
 	$(PY) sim/tune_torque_pd.py
