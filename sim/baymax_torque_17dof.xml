@@ -1,0 +1,162 @@
+<mujoco model="baymax_17dof_experimental">
+  <compiler angle="radian" autolimits="true"/>
+  <option timestep="0.005" iterations="50"/>
+  <default>
+    <joint armature="0.02" damping="0.2" limited="true"/>
+    <!-- Collision masks: body proxies collide with the floor, not other robot links. -->
+    <geom contype="1" conaffinity="0" condim="3" friction="1.2 0.05 0.01" margin="0.002"/>
+  </default>
+
+  <asset>
+    <mesh name="body_mesh" file="../model/baymax_implicit.obj"/>
+  </asset>
+
+  <worldbody>
+    <light diffuse=".7 .7 .7" pos="0 0 4" dir="0 0 -1"/>
+    <geom name="floor" type="plane" size="3 3 0.05" condim="3" contype="4" conaffinity="3"/>
+
+    <!-- Robot frame: +X left, +Y forward, +Z up; pitch axes are X, roll axes are Y. -->
+    <!-- Leg chain: hip axes co-located; hip-knee 0.30 m; knee-ankle 0.30 m; ankle-to-sole 0.12 m. -->
+    <body name="pelvis" pos="0 0 0.72">
+      <freejoint name="root"/>
+      <inertial pos="0 0 -0.05" mass="11.5" diaginertia="0.28 0.28 0.22"/>
+      <geom name="pelvis_g" type="capsule" size="0.16 0.18" rgba="0.92 0.92 0.95 1"/>
+      <!-- 外形包络：隐式网格，仅视觉，不参与碰撞；碰撞由内部胶囊承担 -->
+      <geom name="body_mesh_g" type="mesh" mesh="body_mesh" pos="0 0 -0.72"
+            contype="0" conaffinity="0" rgba="0.95 0.95 0.97 0.55"/>
+
+      <!-- Torso -->
+      <body name="torso" pos="0 0 0.10">
+        <inertial pos="0 0 0.1" mass="7.0" diaginertia="0.16 0.16 0.22"/>
+        <geom name="torso_g" type="capsule" size="0.30 0.45" pos="0 0 0.25" rgba="0.95 0.95 0.97 1"/>
+        <geom name="belly_g" type="sphere" size="0.30" pos="0 0 -0.02" rgba="0.95 0.95 0.97 1"/>
+
+        <body name="head" pos="0 0 0.62">
+          <joint name="head_yaw" type="hinge" axis="0 0 1" range="-1.2 1.2"/>
+          <inertial pos="0 0 0" mass="0.5" diaginertia="0.015 0.015 0.015"/>
+          <geom name="head_g" type="sphere" size="0.18" pos="0 0 0.02" rgba="0.96 0.96 0.98 1"/>
+        </body>
+
+        <!-- Left Arm -->
+        <body name="L_sh" pos="0.30 0 0.30">
+          <joint name="L_sh_pitch" type="hinge" axis="1 0 0" range="-2.5 2.0"/>
+          <inertial pos="0 0 -0.1" mass="0.2" diaginertia="0.005 0.005 0.004"/>
+          <body name="L_up" pos="0 0 -0.16">
+            <joint name="L_sh_roll" type="hinge" axis="0 1 0" range="-1.5 1.5"/>
+            <inertial pos="0 0 -0.08" mass="1.2" diaginertia="0.020 0.020 0.010"/>
+            <geom name="L_up_g" type="capsule" size="0.11 0.16" pos="0 0 -0.08" rgba="0.94 0.94 0.96 1"/>
+            <body name="L_el" pos="0 0 -0.16">
+              <joint name="L_elbow" type="hinge" axis="1 0 0" range="-2.2 0.3"/>
+              <inertial pos="0 0 -0.08" mass="0.8" diaginertia="0.012 0.012 0.008"/>
+              <geom name="L_el_g" type="capsule" size="0.10 0.15" pos="0 0 -0.10" rgba="0.94 0.94 0.96 1"/>
+            </body>
+          </body>
+        </body>
+
+        <!-- Right Arm -->
+        <body name="R_sh" pos="-0.30 0 0.30">
+          <joint name="R_sh_pitch" type="hinge" axis="1 0 0" range="-2.5 2.0"/>
+          <inertial pos="0 0 -0.1" mass="0.2" diaginertia="0.005 0.005 0.004"/>
+          <body name="R_up" pos="0 0 -0.16">
+            <joint name="R_sh_roll" type="hinge" axis="0 1 0" range="-1.5 1.5"/>
+            <inertial pos="0 0 -0.08" mass="1.2" diaginertia="0.020 0.020 0.010"/>
+            <geom name="R_up_g" type="capsule" size="0.11 0.16" pos="0 0 -0.08" rgba="0.94 0.94 0.96 1"/>
+            <body name="R_el" pos="0 0 -0.16">
+              <joint name="R_elbow" type="hinge" axis="1 0 0" range="-2.2 0.3"/>
+              <inertial pos="0 0 -0.08" mass="0.8" diaginertia="0.012 0.012 0.008"/>
+              <geom name="R_el_g" type="capsule" size="0.10 0.15" pos="0 0 -0.10" rgba="0.94 0.94 0.96 1"/>
+            </body>
+          </body>
+        </body>
+      </body>
+
+      <!-- Left Leg -->
+      <body name="L_hip" pos="0.18 0 0">
+        <joint name="L_hip_pitch" type="hinge" axis="1 0 0" range="-1.5 1.5"/>
+        <inertial pos="0 0 -0.1" mass="0.2" diaginertia="0.005 0.005 0.004"/>
+        <!-- Hip pitch and roll axes are co-located at the hip. -->
+        <body name="L_thigh" pos="0 0 0">
+          <joint name="L_hip_roll" type="hinge" axis="0 1 0" range="-0.8 0.8"/>
+          <inertial pos="0 0 -0.15" mass="2.8" diaginertia="0.070 0.070 0.030"/>
+          <geom name="L_thigh_g" type="capsule" size="0.14 0.15" pos="0 0 -0.15" rgba="0.93 0.93 0.95 1"/>
+          <body name="L_knee" pos="0 0 -0.30">
+            <joint name="L_knee" type="hinge" axis="1 0 0" range="-2.4 0.2"/>
+            <inertial pos="0 0 0" mass="0.2" diaginertia="0.006 0.006 0.004"/>
+            <!-- The shin is fixed to the knee link; the foot alone rotates at the ankle. -->
+            <body name="L_shin" pos="0 0 0">
+              <inertial pos="0 0 -0.15" mass="1.8" diaginertia="0.041 0.041 0.020"/>
+              <geom name="L_shin_g" type="capsule" size="0.09 0.15" pos="0 0 -0.15" rgba="0.93 0.93 0.95 1"/>
+              <body name="L_ankle_roll" pos="0 0 -0.30">
+                <joint name="L_ankle_roll" type="hinge" axis="0 1 0" range="-0.8 0.8"/>
+                <body name="L_ankle" pos="0 0 0">
+                  <joint name="L_ankle" type="hinge" axis="1 0 0" range="-0.8 0.8"/>
+                  <inertial pos="0 0.06 -0.07" mass="0.4" diaginertia="0.003 0.004 0.005"/>
+                  <geom name="L_foot_g" type="box" size="0.17 0.20 0.05" pos="0 0.06 -0.07" friction="1.5 0.1 0.02" contype="2" conaffinity="0" rgba="0.90 0.90 0.92 1"/>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+
+      <!-- Right Leg -->
+      <body name="R_hip" pos="-0.18 0 0">
+        <joint name="R_hip_pitch" type="hinge" axis="1 0 0" range="-1.5 1.5"/>
+        <inertial pos="0 0 -0.1" mass="0.2" diaginertia="0.005 0.005 0.004"/>
+        <body name="R_thigh" pos="0 0 0">
+          <joint name="R_hip_roll" type="hinge" axis="0 1 0" range="-0.8 0.8"/>
+          <inertial pos="0 0 -0.15" mass="2.8" diaginertia="0.070 0.070 0.030"/>
+          <geom name="R_thigh_g" type="capsule" size="0.14 0.15" pos="0 0 -0.15" rgba="0.93 0.93 0.95 1"/>
+          <body name="R_knee" pos="0 0 -0.30">
+            <joint name="R_knee" type="hinge" axis="1 0 0" range="-2.4 0.2"/>
+            <inertial pos="0 0 0" mass="0.2" diaginertia="0.006 0.006 0.004"/>
+            <body name="R_shin" pos="0 0 0">
+              <inertial pos="0 0 -0.15" mass="1.8" diaginertia="0.041 0.041 0.020"/>
+              <geom name="R_shin_g" type="capsule" size="0.09 0.15" pos="0 0 -0.15" rgba="0.93 0.93 0.95 1"/>
+              <body name="R_ankle_roll" pos="0 0 -0.30">
+                <joint name="R_ankle_roll" type="hinge" axis="0 1 0" range="-0.8 0.8"/>
+                <body name="R_ankle" pos="0 0 0">
+                  <joint name="R_ankle" type="hinge" axis="1 0 0" range="-0.8 0.8"/>
+                  <inertial pos="0 0.06 -0.07" mass="0.4" diaginertia="0.003 0.004 0.005"/>
+                  <geom name="R_foot_g" type="box" size="0.17 0.20 0.05" pos="0 0.06 -0.07" friction="1.5 0.1 0.02" contype="2" conaffinity="0" rgba="0.90 0.90 0.92 1"/>
+                </body>
+              </body>
+            </body>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <motor name="head_yaw_mj" joint="head_yaw" ctrlrange="-1 1"/>
+    <motor name="L_sh_pitch_mj" joint="L_sh_pitch" ctrlrange="-15 15"/>
+    <motor name="L_sh_roll_mj" joint="L_sh_roll" ctrlrange="-15 15"/>
+    <motor name="L_elbow_mj" joint="L_elbow" ctrlrange="-8 8"/>
+    <motor name="R_sh_pitch_mj" joint="R_sh_pitch" ctrlrange="-15 15"/>
+    <motor name="R_sh_roll_mj" joint="R_sh_roll" ctrlrange="-15 15"/>
+    <motor name="R_elbow_mj" joint="R_elbow" ctrlrange="-8 8"/>
+    <motor name="L_hip_pitch_mj" joint="L_hip_pitch" ctrlrange="-180 180"/>
+    <motor name="L_hip_roll_mj" joint="L_hip_roll" ctrlrange="-120 120"/>
+    <motor name="L_knee_mj" joint="L_knee" ctrlrange="-180 180"/>
+    <motor name="L_ankle_roll_mj" joint="L_ankle_roll" ctrlrange="-60 60"/>
+    <motor name="L_ankle_mj" joint="L_ankle" ctrlrange="-60 60"/>
+    <motor name="R_hip_pitch_mj" joint="R_hip_pitch" ctrlrange="-180 180"/>
+    <motor name="R_hip_roll_mj" joint="R_hip_roll" ctrlrange="-120 120"/>
+    <motor name="R_knee_mj" joint="R_knee" ctrlrange="-180 180"/>
+    <motor name="R_ankle_roll_mj" joint="R_ankle_roll" ctrlrange="-60 60"/>
+    <motor name="R_ankle_mj" joint="R_ankle" ctrlrange="-60 60"/>
+  </actuator>
+
+  <!-- Experimental 17-DOF branch: adds one ankle-roll joint per leg.
+       Neutral stance uses hip=+0.259, knee=-0.518, ankle-roll=0,
+       ankle-pitch=+0.259 rad to place flat feet on z=0. -->
+  <keyframe>
+    <key name="neutral_stand"
+         qpos="0 0 0.70 1 0 0 0
+               0 0 0 0 0 0 0
+               0.259 0 -0.518 0 0.259
+               0.259 0 -0.518 0 0.259"/>
+  </keyframe>
+
+</mujoco>
