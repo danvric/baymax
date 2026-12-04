@@ -40,8 +40,8 @@ class TorqueHoldResult:
 def simulate(
     *,
     duration_s: float = 2.0,
-    kp_nm_rad: float = 60.0,
-    kd_nm_s_rad: float = 6.0,
+    kp_nm_rad: float = 150.0,
+    kd_nm_s_rad: float = 12.0,
 ) -> TorqueHoldResult:
     """Hold all joints at zero with torque PD; leave the floating root free."""
     for name, value in (
@@ -131,8 +131,8 @@ def main() -> int:
         description="Run zero-disturbance torque-space joint PD hold baseline."
     )
     parser.add_argument("--duration", type=float, default=2.0)
-    parser.add_argument("--kp", type=float, default=60.0, help="joint proportional gain (Nm/rad)")
-    parser.add_argument("--kd", type=float, default=6.0, help="joint derivative gain (Nm s/rad)")
+    parser.add_argument("--kp", type=float, default=150.0, help="joint proportional gain (Nm/rad)")
+    parser.add_argument("--kd", type=float, default=12.0, help="joint derivative gain (Nm s/rad)")
     args = parser.parse_args()
     try:
         result = simulate(
@@ -155,9 +155,9 @@ def main() -> int:
 
     passed = (
         result.root_height_m > 0.70
-        and result.horizontal_drift_m < 0.03
-        and result.tilt_rad < math.radians(4.0)
-        and result.max_joint_angle_rad < math.radians(2.5)
+        and result.horizontal_drift_m < 0.005
+        and result.tilt_rad < math.radians(0.75)
+        and result.max_joint_angle_rad < math.radians(0.4)
         and result.left_foot_contact
         and result.right_foot_contact
     )
