@@ -26,7 +26,7 @@ def simulate(
     *,
     initial_position_m: float = 0.08,
     initial_velocity_m_s: float = 0.0,
-    com_height_m: float = 0.677,
+    com_height_m: float = 0.6601,
     zmp_limit_m: float = 0.14,
     kp: float = 1.6,
     kd_s: float = 0.7,
@@ -109,7 +109,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run the low-cost 1D LIPM balance sandbox.")
     parser.add_argument("--x0", type=float, default=0.08, help="initial CoM offset in metres")
     parser.add_argument("--v0", type=float, default=0.0, help="initial CoM velocity in m/s")
-    parser.add_argument("--height", type=float, default=0.677, help="CoM height in metres")
+    parser.add_argument("--height", type=float, default=0.6601, help="CoM height in metres")
     parser.add_argument("--zmp-limit", type=float, default=0.14, help="symmetric ZMP limit in metres")
     parser.add_argument("--kp", type=float, default=1.6, help="position feedback gain (dimensionless)")
     parser.add_argument("--kd", type=float, default=0.7, help="velocity feedback gain (seconds)")
