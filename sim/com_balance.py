@@ -1,10 +1,12 @@
-"""Exploratory CoM-aware hip attitude controller under horizontal pushes.
+"""Experimental CoM-aware hip attitude controller under horizontal pushes.
 
-This adds a tunable CoM position/velocity term to the hip target on top of the
-tested torso-attitude loop. It is not a full ZMP/WBC/MPC controller.
+The external force can be applied at the whole-system CoM using mj_applyFT,
+which isolates translational disturbance from an added moment about that CoM.
+The controller remains a heuristic hip-target correction, not a ZMP/WBC/MPC.
 """
 from __future__ import annotations
 
+import argparse
 import math
 from dataclasses import dataclass
 from pathlib import Path
@@ -12,14 +14,12 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
+try:
+    from .stance import JOINT_NAMES, load_neutral_stand
+except ImportError:  # Running as: python sim/com_balance.py
+    from stance import JOINT_NAMES, load_neutral_stand
+
 MODEL_PATH = Path(__file__).with_name("baymax_torque.xml")
-JOINT_NAMES = (
-    "head_yaw",
-    "L_sh_pitch", "L_sh_roll", "L_elbow",
-    "R_sh_pitch", "R_sh_roll", "R_elbow",
-    "L_hip_pitch", "L_hip_roll", "L_knee", "L_ankle",
-    "R_hip_pitch", "R_hip_roll", "R_knee", "R_ankle",
-)
 
 
 @dataclass(frozen=True)
@@ -69,7 +69,7 @@ def simulate(
     disturbance_start_s: float = 0.35,
     disturbance_duration_s: float = 0.05,
 ) -> CoMBalanceResult:
-    values = {
+    positive = {
         "duration_s": duration_s,
         "joint_kp_nm_rad": joint_kp_nm_rad,
         "joint_kd_nm_s_rad": joint_kd_nm_s_rad,
@@ -80,7 +80,7 @@ def simulate(
         "disturbance_start_s": disturbance_start_s,
         "disturbance_duration_s": disturbance_duration_s,
     }
-    for name, value in values.items():
+    for name, value in positive.items():
         if not math.isfinite(value) or value <= 0:
             raise ValueError(f"{name} must be finite and greater than zero")
     gains = (
@@ -105,24 +105,9 @@ def simulate(
     left_foot_id = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "L_foot_g"))
     right_foot_id = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "R_foot_g"))
 
-    joints = []
-    for name in JOINT_NAMES:
-        joint_id = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, name))
-        actuator_id = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_ACTUATOR, f"{name}_mj"))
-        joints.append((
-            name,
-            int(model.jnt_qposadr[joint_id]),
-            int(model.jnt_dofadr[joint_id]),
-            actuator_id,
-        ))
-
-    mujoco.mj_resetData(model, data)
-    data.qpos[root_qadr : root_qadr + 3] = (0.0, 0.0, 0.72)
-    mujoco.mj_forward(model, data)
-    mujoco.mj_subtreeVel(model, data)
+    targets = load_neutral_stand(model, data)
     initial_root_xy = data.qpos[root_qadr : root_qadr + 2].copy()
     initial_com_xy = data.subtree_com[1, :2].copy()
-
     peak_tilt = 0.0
     peak_abs_torque = 0.0
     saturation_steps = 0
@@ -132,25 +117,18 @@ def simulate(
         data.qfrc_applied[:] = 0.0
         data.xfrc_applied[pelvis_id, :] = 0.0
         if disturbance_start_s <= time_s < disturbance_start_s + disturbance_duration_s:
-            force = np.array(
-                [disturbance_force_x_n, disturbance_force_y_n, 0.0],
-                dtype=float,
-            )
+            force = np.array([disturbance_force_x_n, disturbance_force_y_n, 0.0], dtype=float)
             if force_at_system_com:
-                # Apply the horizontal force at the current whole-robot CoM,
-                # avoiding an additional moment about that CoM.
-                torque = np.zeros(3, dtype=float)
+                mujoco.mj_subtreeVel(model, data)
                 point = data.subtree_com[1].copy()
                 mujoco.mj_applyFT(
-                    model, data, force, torque, point, pelvis_id, data.qfrc_applied
+                    model, data, force, np.zeros(3, dtype=float),
+                    point, pelvis_id, data.qfrc_applied
                 )
             else:
-                # Alternative test: apply the wrench at the pelvis body CoM.
                 data.xfrc_applied[pelvis_id, :3] = force
 
         pitch, roll = _tilt_x_y(data.qpos[root_qadr + 3 : root_qadr + 7])
-        # Use MuJoCo's subtree COM velocity, not the floating-base velocity.
-        # Angular velocity still comes from the free-joint rotational qvel entries.
         mujoco.mj_subtreeVel(model, data)
         angular_velocity = data.qvel[root_dadr + 3 : root_dadr + 6]
         com = data.subtree_com[1, :2]
@@ -160,28 +138,27 @@ def simulate(
         com_vx = float(com_velocity[0])
         com_vy = float(com_velocity[1])
 
-        # Heuristic CoM-to-hip target mapping; this is not a ZMP solver.
-        desired_pitch = pitch + com_pitch_sign * (
+        desired_pitch = targets["L_hip_pitch"] + pitch + com_pitch_sign * (
             com_pitch_gain_rad_m * com_dy
             + com_pitch_rate_gain_rad_s_m * com_vy
         )
-        desired_roll = roll + com_roll_sign * (
+        desired_roll = targets["L_hip_roll"] + roll + com_roll_sign * (
             com_roll_gain_rad_m * com_dx
             + com_roll_rate_gain_rad_s_m * com_vx
         )
-        pitch_rate = float(angular_velocity[0])
-        roll_rate = float(angular_velocity[1])
+        pitch_rate, roll_rate = float(angular_velocity[0]), float(angular_velocity[1])
 
-        for name, qadr, dadr, actuator_id in joints:
-            angle = float(data.qpos[qadr])
-            velocity = float(data.qvel[dadr])
+        for name in JOINT_NAMES:
+            joint_id = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, name))
+            actuator_id = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_ACTUATOR, f"{name}_mj"))
+            qadr, dadr = int(model.jnt_qposadr[joint_id]), int(model.jnt_dofadr[joint_id])
+            angle, velocity = float(data.qpos[qadr]), float(data.qvel[dadr])
             if name in ("L_hip_pitch", "R_hip_pitch"):
                 torque = pitch_kp_nm_rad * (desired_pitch - angle) + pitch_kd_nm_s_rad * (pitch_rate - velocity)
             elif name in ("L_hip_roll", "R_hip_roll"):
                 torque = roll_kp_nm_rad * (desired_roll - angle) + roll_kd_nm_s_rad * (roll_rate - velocity)
             else:
-                torque = -joint_kp_nm_rad * angle - joint_kd_nm_s_rad * velocity
-
+                torque = -joint_kp_nm_rad * (angle - targets[name]) - joint_kd_nm_s_rad * velocity
             lower, upper = model.actuator_ctrlrange[actuator_id]
             clipped = min(float(upper), max(float(lower), torque))
             saturation_steps += int(clipped != torque)
@@ -195,25 +172,22 @@ def simulate(
     final_pitch, final_roll = _tilt_x_y(data.qpos[root_qadr + 3 : root_qadr + 7])
     mujoco.mj_subtreeVel(model, data)
     final_com = data.subtree_com[1, :2]
-    final_com_velocity = data.subtree_linvel[1]
+    com_velocity = data.subtree_linvel[1]
     com_dx = float(final_com[0] - initial_com_xy[0])
     com_dy = float(final_com[1] - initial_com_xy[1])
-    com_vx = float(final_com_velocity[0])
-    com_vy = float(final_com_velocity[1])
+    com_vx, com_vy = float(com_velocity[0]), float(com_velocity[1])
     root_xy = data.qpos[root_qadr : root_qadr + 2]
     root_drift = float(math.hypot(
         float(root_xy[0] - initial_root_xy[0]),
         float(root_xy[1] - initial_root_xy[1]),
     ))
-
     contacted = set()
     for i in range(data.ncon):
         contact = data.contact[i]
         pair = (int(contact.geom1), int(contact.geom2))
         if floor_id in pair:
             contacted.add(pair[1] if pair[0] == floor_id else pair[0])
-    left_contact = left_foot_id in contacted
-    right_contact = right_foot_id in contacted
+    left_contact, right_contact = left_foot_id in contacted, right_foot_id in contacted
     recovered = (
         math.hypot(final_pitch, final_roll) < math.radians(3.0)
         and float(data.qpos[root_qadr + 2]) > 0.68
@@ -240,3 +214,28 @@ def simulate(
         right_foot_contact=right_contact,
         recovered=recovered,
     )
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Run exploratory CoM-aware torque balance from neutral stand.")
+    parser.add_argument("--duration", type=float, default=2.0)
+    parser.add_argument("--force-x", type=float, default=0.0)
+    parser.add_argument("--force-y", type=float, default=0.0)
+    args = parser.parse_args()
+    result = simulate(
+        duration_s=args.duration,
+        disturbance_force_x_n=args.force_x,
+        disturbance_force_y_n=args.force_y,
+    )
+    print("=== CoM-aware torque balance from bent-knee neutral stand ===")
+    print(f"final pitch/roll: {math.degrees(result.final_pitch_rad):.3f} / {math.degrees(result.final_roll_rad):.3f} deg")
+    print(f"final CoM offset: {result.final_com_offset_x_m:.5f} / {result.final_com_offset_y_m:.5f} m")
+    print(f"final CoM velocity: {result.final_com_velocity_x_m_s:.4f} / {result.final_com_velocity_y_m_s:.4f} m/s")
+    print(f"root drift: {result.root_drift_m:.4f} m; root z: {result.final_root_height_m:.4f} m")
+    print(f"actuator saturation steps: {result.saturation_steps}")
+    print("result:", "RECOVERED" if result.recovered else "NOT RECOVERED")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
