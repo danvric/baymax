@@ -4,12 +4,14 @@
 
 ### 新增
 - 增加 MuJoCo 模型回归测试与无头 GitHub Actions 验证流程；新增 `make test`。
-- 增加 `requirements-lite.txt`，可只安装无头 MuJoCo Core；新增一维 LIPM 低算力数学原型 `sim/lipm_balance.py` 和对应测试。
+- 增加 `requirements-lite.txt`，可只安装无头 MuJoCo Core；新增 1D/2D LIPM 低算力数学原型、对应测试，以及 MuJoCo 中立位接触检查。
 - 新增 Windows / Linux 轻量安装步骤，拆分 A1-Lite（低算力控制原型）与 A1-Full（全身物理闭环）。
 
 ### 修复
 - 更正旧 `stand.py` 数据口径：它打印的是自由下落与固定位置伺服失败仿真的末态力矩，并非静态重力矩/步态峰值；165–179 Nm、约 40 Nm 暂停作为选型数据。
-- 收窄控制结论：当前测试脚本失败不证明所有位置/比例反馈方法不可行；先审计关节轴、坐标系和接触定义。
+- 修正两套 XML 的 pitch/roll/knee/ankle/elbow 关节轴；把脚底盒放到地面并缩窄脚宽，消除左右脚重叠；使用碰撞掩码屏蔽粗略机器人代理几何之间的不合理自碰撞。
+- 新增单关节正向运动、唯一脚底—地面接触对、零位形足底高度和 2 秒零扰动中立位持角回归测试；更新双脚支撑宽度为 0.70 m。
+- 收窄控制结论：修正前的旧控制基线失败不能证明所有位置/比例反馈方法不可行；受扰平衡仍待当前模型验证。
 - 将 `sim/inspect.py` 重命名为 `sim/inspect_model.py`，避免与 Python 标准库模块重名；同步修复入口命令及文档。
 
 版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。本项目为文档+仿真工程，版本号反映**方案完整度**而非软件功能。
@@ -51,7 +53,7 @@
 - 纯 PVC/乳胶膜外皮
 - 纯胶囊/盒体拼合网格
 - 手写 PD 力矩经 `motor` + `gear` 放大（NaN 爆炸）
-- 纯 position 伺服做自持站立
+- 仅靠固定关节目标、没有姿态/CoM/足底反馈的 position 伺服作为完整平衡控制器
 - 纯 QDD 小减速比覆盖髋膝 180 Nm 档
 - 本地弱环境跑 MPC / 策略训练
 - 本地装 Blender
