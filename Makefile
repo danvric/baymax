@@ -1,6 +1,6 @@
 PY ?= python3
 
-.PHONY: help setup setup-lite check check-lipm check-lipm-2d check-neutral check-torque check-balance-diagnostic check-balance-sweep check-actuator-response check-balance-tune stand stand-baseline test test-controller mesh clean
+.PHONY: help setup setup-lite check check-lipm check-lipm-2d check-neutral check-torque check-balance-diagnostic check-balance-sweep check-actuator-response check-balance-tune check-balance-stress stand stand-baseline test test-controller mesh clean
 
 help:
 	@echo "make setup          安装完整开发依赖（含网格处理与可视化）"
@@ -55,6 +55,9 @@ check-actuator-response:
 	$(PY) sim/actuator_response.py
 
 check-balance-tune:
+	$(PY) sim/tune_torque_balance.py
+
+check-balance-stress:
 	$(PY) sim/tune_torque_balance.py
 
 stand: stand-baseline
