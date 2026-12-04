@@ -5,7 +5,7 @@ PY ?= python3
 help:
 	@echo "make setup          安装完整开发依赖（含网格处理与可视化）"
 	@echo "make setup-lite     安装低资源无头仿真依赖"
-	@echo "make test           运行模型与 LIPM 回归测试"
+	@echo "make test           运行模型、LIPM 与力矩控制回归测试"
 	@echo "make check          校验模型：DOF / 质量 / 质心"
 	@echo "make check-lipm     运行低算力 1D LIPM 数学基线"
 	@echo "make check-lipm-2d  运行基于脚底几何的 2D LIPM 数学基线"
@@ -15,6 +15,7 @@ help:
 	@echo "make check-balance-sweep      对照测试姿态反馈正负号"
 	@echo "make check-actuator-response 审核各关节正力矩对机身的反作用方向"
 	@echo "make check-balance-tune      扫描小扰动恢复控制增益"
+	@echo "make check-balance-stress    扫描双轴扰动幅值（探索性）"
 	@echo "make stand-baseline 旧位置伺服失败基线（不是站立/扭矩验收）"
 	@echo "make test-controller 跑旧控制基线"
 	@echo "make mesh           重新生成外形网格与三视图（需完整依赖）"
