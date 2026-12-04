@@ -1,0 +1,380 @@
+"""Experimental single-support feasibility test on the 17-DOF ankle-roll model.
+
+This creates a quasi-static transfer pose by shifting the floating base toward
+the stance foot, solving the stance foot back to its original world pose, and
+lifting the opposite foot. It then tests whether joint-torque PD can maintain
+that one-foot contact state under MuJoCo gravity and contact dynamics.
+
+A pass is only a short, no-push single-support baseline. It is not a continuous
+gait controller or a sim-to-real guarantee.
+"""
+from __future__ import annotations
+
+import argparse
+import math
+from dataclasses import dataclass
+
+import mujoco
+import numpy as np
+
+try:
+    from .leg_ik import LegIKResult, solve_leg_ik
+    from .stance import load_neutral_stand
+except ImportError:  # Running as: python sim/single_support.py
+    from leg_ik import LegIKResult, solve_leg_ik
+    from stance import load_neutral_stand
+
+
+JOINTS_17 = (
+    "head_yaw",
+    "L_sh_pitch", "L_sh_roll", "L_elbow",
+    "R_sh_pitch", "R_sh_roll", "R_elbow",
+    "L_hip_pitch", "L_hip_roll", "L_knee", "L_ankle_roll", "L_ankle",
+    "R_hip_pitch", "R_hip_roll", "R_knee", "R_ankle_roll", "R_ankle",
+)
+
+
+@dataclass(frozen=True)
+class SingleSupportPose:
+    stance_side: str
+    com_xyz_m: tuple[float, float, float]
+    support_bounds_xy_m: tuple[float, float, float, float]
+    com_inside_support: bool
+    com_minimum_margin_m: float
+    stance_ik: LegIKResult
+    swing_ik: LegIKResult
+    stance_foot_bottom_m: float
+    swing_foot_bottom_m: float
+
+
+@dataclass(frozen=True)
+class SingleSupportResult:
+    stance_side: str
+    duration_s: float
+    initial_com_xyz_m: tuple[float, float, float]
+    final_com_xyz_m: tuple[float, float, float]
+    support_bounds_xy_m: tuple[float, float, float, float]
+    minimum_com_support_margin_m: float
+    initial_root_xyz_m: tuple[float, float, float]
+    final_root_xyz_m: tuple[float, float, float]
+    root_drift_m: float
+    final_tilt_rad: float
+    peak_tilt_rad: float
+    final_stance_foot_bottom_m: float
+    final_swing_foot_bottom_m: float
+    stance_contact: bool
+    swing_contact: bool
+    peak_abs_torque_nm: float
+    saturation_steps: int
+    recovered: bool
+
+
+def _geom_id(model: mujoco.MjModel, name: str) -> int:
+    result = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, name))
+    if result < 0:
+        raise ValueError(f"model is missing geometry {name!r}")
+    return result
+
+
+def _joint_addresses(model: mujoco.MjModel, name: str) -> tuple[int, int, int]:
+    jid = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, name))
+    if jid < 0:
+        raise ValueError(f"model is missing joint {name!r}")
+    if int(model.jnt_type[jid]) != int(mujoco.mjtJoint.mjJNT_HINGE):
+        raise ValueError(f"joint {name!r} is not a scalar hinge")
+    actuator = int(
+        mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_ACTUATOR, f"{name}_mj")
+    )
+    if actuator < 0:
+        raise ValueError(f"model is missing actuator {name + '_mj'!r}")
+    return int(model.jnt_qposadr[jid]), int(model.jnt_dofadr[jid]), actuator
+
+
+def _foot_bottom(model: mujoco.MjModel, data: mujoco.MjData, side: str) -> float:
+    geom = _geom_id(model, f"{side}_foot_g")
+    normal = data.geom_xmat[geom].reshape(3, 3)[:, 2]
+    # The sole must be nearly level for this simple support-box projection.
+    if float(normal[2]) <= 0.0:
+        raise ValueError("sole normal points away from the ground")
+    half_height = float(model.geom_size[geom, 2])
+    return float(data.geom_xpos[geom, 2] - half_height * abs(float(normal[2])))
+
+
+def _contacted_feet(model: mujoco.MjModel, data: mujoco.MjData) -> set[str]:
+    floor = _geom_id(model, "floor")
+    names = set()
+    for i in range(data.ncon):
+        contact = data.contact[i]
+        pair = (int(contact.geom1), int(contact.geom2))
+        if floor not in pair:
+            continue
+        other = pair[1] if pair[0] == floor else pair[0]
+        geom_name = model.geom(other).name
+        if geom_name == "L_foot_g":
+            names.add("L")
+        elif geom_name == "R_foot_g":
+            names.add("R")
+    return names
+
+
+def prepare_single_support_pose(
+    model: mujoco.MjModel,
+    data: mujoco.MjData,
+    *,
+    stance_side: str = "L",
+    lateral_shift_m: float = 0.06,
+    swing_clearance_m: float = 0.03,
+) -> SingleSupportPose:
+    """Construct a 17-DOF one-foot-support starting pose using leg IK."""
+    if model.nu != 17:
+        raise ValueError("single-support test requires the experimental 17-DOF model")
+    if stance_side not in ("L", "R"):
+        raise ValueError("stance_side must be 'L' or 'R'")
+    if not math.isfinite(lateral_shift_m) or lateral_shift_m <= 0.0:
+        raise ValueError("lateral_shift_m must be finite and positive")
+    if not math.isfinite(swing_clearance_m) or swing_clearance_m <= 0.0:
+        raise ValueError("swing_clearance_m must be finite and positive")
+
+    load_neutral_stand(model, data)
+    swing_side = "R" if stance_side == "L" else "L"
+    shift_sign = 1.0 if stance_side == "L" else -1.0
+
+    stance_geom = _geom_id(model, f"{stance_side}_foot_g")
+    swing_geom = _geom_id(model, f"{swing_side}_foot_g")
+    stance_target = tuple(float(v) for v in data.geom_xpos[stance_geom])
+    swing_initial = data.geom_xpos[swing_geom].copy()
+    swing_target = (
+        float(swing_initial[0]),
+        float(swing_initial[1]),
+        float(swing_initial[2] + swing_clearance_m),
+    )
+
+    root_joint = int(
+        mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, "root")
+    )
+    if root_joint < 0:
+        raise ValueError("model is missing floating root joint")
+    root_qadr = int(model.jnt_qposadr[root_joint])
+    data.qpos[root_qadr] += shift_sign * lateral_shift_m
+    mujoco.mj_forward(model, data)
+
+    stance_ik = solve_leg_ik(
+        model, data, side=stance_side, target_xyz_m=stance_target
+    )
+    swing_ik = solve_leg_ik(
+        model, data, side=swing_side, target_xyz_m=swing_target
+    )
+    mujoco.mj_forward(model, data)
+
+    com = data.subtree_com[1].copy()
+    foot_x, foot_y = (float(v) for v in data.geom_xpos[stance_geom, :2])
+    half_x = float(model.geom_size[stance_geom, 0])
+    half_y = float(model.geom_size[stance_geom, 1])
+    bounds = (
+        foot_x - half_x, foot_x + half_x,
+        foot_y - half_y, foot_y + half_y,
+    )
+    margins = (
+        float(com[0] - bounds[0]),
+        float(bounds[1] - com[0]),
+        float(com[1] - bounds[2]),
+        float(bounds[3] - com[1]),
+    )
+    minimum_margin = min(margins)
+
+    return SingleSupportPose(
+        stance_side=stance_side,
+        com_xyz_m=tuple(float(v) for v in com),
+        support_bounds_xy_m=bounds,
+        com_inside_support=minimum_margin >= 0.0,
+        com_minimum_margin_m=minimum_margin,
+        stance_ik=stance_ik,
+        swing_ik=swing_ik,
+        stance_foot_bottom_m=_foot_bottom(model, data, stance_side),
+        swing_foot_bottom_m=_foot_bottom(model, data, swing_side),
+    )
+
+
+def simulate_single_support(
+    *,
+    stance_side: str = "L",
+    lateral_shift_m: float = 0.06,
+    swing_clearance_m: float = 0.03,
+    duration_s: float = 1.0,
+    kp_nm_rad: float = 600.0,
+    kd_nm_s_rad: float = 8.0,
+) -> SingleSupportResult:
+    """Run torque-PD hold on a kinematically prepared one-foot stance."""
+    if not math.isfinite(duration_s) or duration_s <= 0.0:
+        raise ValueError("duration_s must be finite and positive")
+    if not math.isfinite(kp_nm_rad) or kp_nm_rad <= 0.0:
+        raise ValueError("kp_nm_rad must be finite and positive")
+    if not math.isfinite(kd_nm_s_rad) or kd_nm_s_rad < 0.0:
+        raise ValueError("kd_nm_s_rad must be finite and non-negative")
+
+    from pathlib import Path
+    model_path = Path(__file__).with_name("baymax_torque_17dof.xml")
+    model = mujoco.MjModel.from_xml_path(str(model_path))
+    data = mujoco.MjData(model)
+    pose = prepare_single_support_pose(
+        model,
+        data,
+        stance_side=stance_side,
+        lateral_shift_m=lateral_shift_m,
+        swing_clearance_m=swing_clearance_m,
+    )
+    qpos_targets = {}
+    joints = {}
+    for name in JOINTS_17:
+        qadr, dadr, actuator = _joint_addresses(model, name)
+        qpos_targets[name] = float(data.qpos[qadr])
+        joints[name] = (qadr, dadr, actuator)
+
+    mujoco.mj_forward(model, data)
+    root_joint = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, "root"))
+    root_qadr = int(model.jnt_qposadr[root_joint])
+    pelvis_id = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "pelvis"))
+    initial_root = data.qpos[root_qadr : root_qadr + 3].copy()
+    initial_com = data.subtree_com[1].copy()
+    support_bounds = pose.support_bounds_xy_m
+    dt = float(model.opt.timestep)
+    steps = max(1, math.ceil(duration_s / dt))
+    peak_tilt = 0.0
+    peak_torque = 0.0
+    saturations = 0
+    min_margin = pose.com_minimum_margin_m
+
+    for _ in range(steps):
+        for name, (qadr, dadr, actuator) in joints.items():
+            error = qpos_targets[name] - float(data.qpos[qadr])
+            torque = kp_nm_rad * error - kd_nm_s_rad * float(data.qvel[dadr])
+            if bool(model.actuator_ctrllimited[actuator]):
+                lower, upper = model.actuator_ctrlrange[actuator]
+                clipped = min(float(upper), max(float(lower), torque))
+                if not math.isclose(clipped, torque, rel_tol=0.0, abs_tol=1e-10):
+                    saturations += 1
+                torque = clipped
+            peak_torque = max(peak_torque, abs(torque))
+            data.ctrl[actuator] = torque
+
+        mujoco.mj_step(model, data)
+        com = data.subtree_com[1]
+        margins = (
+            float(com[0] - support_bounds[0]),
+            float(support_bounds[1] - com[0]),
+            float(com[1] - support_bounds[2]),
+            float(support_bounds[3] - com[1]),
+        )
+        min_margin = min(min_margin, min(margins))
+        rotation = data.xmat[pelvis_id].reshape(3, 3)
+        tilt = math.acos(max(-1.0, min(1.0, float(rotation[2, 2]))))
+        peak_tilt = max(peak_tilt, tilt)
+
+    mujoco.mj_forward(model, data)
+    swing_side = "R" if stance_side == "L" else "L"
+    contacts = _contacted_feet(model, data)
+    final_com = data.subtree_com[1].copy()
+    final_root = data.qpos[root_qadr : root_qadr + 3].copy()
+    final_rotation = data.xmat[pelvis_id].reshape(3, 3)
+    final_tilt = math.acos(max(-1.0, min(1.0, float(final_rotation[2, 2]))))
+    root_drift = float(np.linalg.norm(final_root[:2] - initial_root[:2]))
+    stance_bottom = _foot_bottom(model, data, stance_side)
+    swing_bottom = _foot_bottom(model, data, swing_side)
+    stance_contact = stance_side in contacts
+    swing_contact = swing_side in contacts
+    minimum_margin_final = min(
+        float(final_com[0] - support_bounds[0]),
+        float(support_bounds[1] - final_com[0]),
+        float(final_com[1] - support_bounds[2]),
+        float(support_bounds[3] - final_com[1]),
+    )
+    min_margin = min(min_margin, minimum_margin_final)
+    recovered = (
+        pose.com_inside_support
+        and stance_ik.position_reached
+        and stance_ik.flat_sole
+        and swing_ik.position_reached
+        and swing_bottom > 0.005
+        and stance_contact
+        and not swing_contact
+        and minimum_margin_final >= 0.0
+        and float(final_root[2]) > 0.68
+        and root_drift < 0.04
+        and final_tilt < math.radians(5.0)
+        and saturations == 0
+    )
+    return SingleSupportResult(
+        stance_side=stance_side,
+        duration_s=steps * dt,
+        initial_com_xyz_m=tuple(float(v) for v in initial_com),
+        final_com_xyz_m=tuple(float(v) for v in final_com),
+        support_bounds_xy_m=support_bounds,
+        minimum_com_support_margin_m=min_margin,
+        initial_root_xyz_m=tuple(float(v) for v in initial_root),
+        final_root_xyz_m=tuple(float(v) for v in final_root),
+        root_drift_m=root_drift,
+        final_tilt_rad=final_tilt,
+        peak_tilt_rad=peak_tilt,
+        final_stance_foot_bottom_m=stance_bottom,
+        final_swing_foot_bottom_m=swing_bottom,
+        stance_contact=stance_contact,
+        swing_contact=swing_contact,
+        peak_abs_torque_nm=peak_torque,
+        saturation_steps=saturations,
+        recovered=recovered,
+    )
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Probe one-foot support under MuJoCo gravity and contact dynamics."
+    )
+    parser.add_argument("--stance-side", choices=("L", "R"), default="L")
+    parser.add_argument("--shift", type=float, default=0.06)
+    parser.add_argument("--clearance", type=float, default=0.03)
+    parser.add_argument("--duration", type=float, default=1.0)
+    parser.add_argument("--kp", type=float, default=600.0)
+    parser.add_argument("--kd", type=float, default=8.0)
+    args = parser.parse_args()
+    model = mujoco.MjModel.from_xml_path(
+        str(__import__("pathlib").Path(__file__).with_name("baymax_torque_17dof.xml"))
+    )
+    data = mujoco.MjData(model)
+    pose = prepare_single_support_pose(
+        model,
+        data,
+        stance_side=args.stance_side,
+        lateral_shift_m=args.shift,
+        swing_clearance_m=args.clearance,
+    )
+    result = simulate_single_support(
+        stance_side=args.stance_side,
+        lateral_shift_m=args.shift,
+        swing_clearance_m=args.clearance,
+        duration_s=args.duration,
+        kp_nm_rad=args.kp,
+        kd_nm_s_rad=args.kd,
+    )
+    print("=== Single-support feasibility probe (17 DOF, no push) ===")
+    print(f"stance side: {result.stance_side}")
+    print(f"CoM initial/final: {result.initial_com_xyz_m} -> {result.final_com_xyz_m} m")
+    print(f"support bounds XY: {result.support_bounds_xy_m}")
+    print(f"initial CoM inside support: {pose.com_inside_support}")
+    print(f"initial CoM support margin: {pose.com_minimum_margin_m:.4f} m")
+    print(f"minimum CoM support margin: {result.minimum_com_support_margin_m:.4f} m")
+    print(f"stance/swing IK: {pose.stance_ik.position_error_m:.6f}/{pose.swing_ik.position_error_m:.6f} m")
+    print(f"stance/swing sole flat: {pose.stance_ik.flat_sole}/{pose.swing_ik.flat_sole}")
+    print(f"initial stance/swing bottom: {pose.stance_foot_bottom_m:.4f}/{pose.swing_foot_bottom_m:.4f} m")
+    print(f"final stance/swing bottom: {result.final_stance_foot_bottom_m:.4f}/{result.final_swing_foot_bottom_m:.4f} m")
+    print(f"stance/swing contact: {result.stance_contact}/{result.swing_contact}")
+    print(f"root drift: {result.root_drift_m:.4f} m")
+    print(f"final/peak tilt: {math.degrees(result.final_tilt_rad):.3f}/{math.degrees(result.peak_tilt_rad):.3f} deg")
+    print(f"peak torque: {result.peak_abs_torque_nm:.2f} Nm; saturation steps: {result.saturation_steps}")
+    print("result:", "PASS" if result.recovered else "NOT YET STABLE")
+    # This is an exploratory diagnostic. A failure is an informative result,
+    # not a reason to make the general validation workflow fail.
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

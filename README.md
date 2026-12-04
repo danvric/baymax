@@ -31,7 +31,7 @@
 | 供电 | 24 V 锂电 ≈500 Wh，下腹滑出式 |
 | 主控 | 机载 Ubuntu；关节驱动器本地闭环 |
 
-**质量口径的取舍**：电影设定裸装约 34 kg（考据值），但 2 m 身高配 34 kg 会因质轻而站立不稳、易打滑。因此不复刻电影质量，改为"稳定优先、尽量轻、配重下移"，并将电池置于下腹以压低重心（CoM z ≈ 0.62 m）。
+**质量口径的取舍**：电影设定裸装约 34 kg（考据值），但 2 m 身高配 34 kg 会因质轻而站立不稳、易打滑。因此不复刻电影质量，改为“稳定优先、尽量轻、配重下移”，并将电池置于下腹以压低重心。当前 XML 默认零关节角位形 CoM z≈0.677 m；弯膝 neutral_stand 位形 CoM z≈0.6601 m。
 
 ## 3. 目录结构
 
@@ -43,8 +43,9 @@ baymax-replica/
 ├── DELIVERY.md            ← 交付须知：交付物清单、使用许可、免责与限制
 ├── CHANGELOG.md           ← 版本变更记录
 ├── LICENSE                ← MIT
-├── requirements.txt       ← Python 依赖
-├── Makefile               ← make setup / make check / make stand
+├── requirements.txt       ← 完整 Python 依赖
+├── requirements-lite.txt  ← 低资源无头仿真依赖
+├── Makefile               ← make setup / make test / make check / make stand-baseline
 ├── docs/                  ← 23 份技术文档（00–22，按阶段编号）
 ├── sim/                   ← MuJoCo 仿真工程（模型 + 脚本）
 └── model/                 ← 外形网格（STL/OBJ + 三视校验图）
@@ -88,29 +89,37 @@ baymax-replica/
 
 **已做到（本地可验证）**
 
-- MuJoCo 15 DOF 模型，整机 34.2 kg，CoM z ≈ 0.62 m，模型校验通过
-- 关节载荷实测：髋/膝峰值 165–179 Nm，踝 ≈40 Nm；直立对称位形静重力矩 ≈0
-- 支撑域：左右宽 0.80 m、前后深 0.40 m；静态 CoM 裕度 左/右 0.40 m、前向 0.26 m、**后向 0.14 m（最紧）**
+- 主基线 MuJoCo 15 DOF 模型，整机 34.2 kg；默认零位形 CoM z≈0.677 m，弯膝 neutral_stand 位形 CoM z≈0.6601 m；另有独立 17 DOF ankle-roll 实验模型（不替代主基线）
+- 关节载荷：当前没有可采信的静态平衡或步态峰值数据；旧版位置伺服基线会倒地，末态力矩不能用于选型
+- 支撑域（修正后脚底几何）：双脚凸包左右宽 0.70 m、前后深 0.40 m；静态 CoM 裕度 左/右约 0.35 m、前向 0.26 m、**后向 0.14 m（最紧）**
 - 关节行程校核覆盖直立/下垂/慢步迈步
 - 两套执行器口径：`baymax.xml`（position 伺服）与 `baymax_torque.xml`（motor 力矩，髋/膝 ±180 Nm）
-- LIPM 初值：ω ≈ 3.97 rad/s，慢步 0.2–0.3 m/s、步幅 0.30 m、步频 0.67–1.0 Hz
+- LIPM 初值：按 neutral_stand 的 CoM z≈0.6601 m，ω≈3.855 rad/s；慢步 0.2–0.3 m/s、步幅 0.30 m、步频 0.67–1.0 Hz
 
-**未做到（绕不开，需外部条件）**
+**未做到（按阶段推进）**
 
-| 缺口 | 卡在哪 | 需要什么 |
+| 缺口 | 当前边界 | 下一步 |
 |---|---|---|
-| 双足自持站立与步态闭环 | 纯比例反馈在仿真中必翻倒；本地 2 核 3.9 G 跑不了 MPC 实时优化 | 一台 ≥8 核 /16 G 内存的仿真机（A1） |
+| 完整双足平衡与步态 | 髋姿态力矩小扰动恢复、CoM简化外力测试与单腿IK运动学已有回归；15/17 DOF横向落脚已量化对照；尚无单脚支撑动力学、触地切换与连续步态 | 下一步在17 DOF实验模型上做单脚支撑动力学和CoM/ZMP闭环，再判断是否升级主设计（A1） |
 | 外皮气压-刚度实物标定 | 需要膜材试样与按压台架 | 材料小样 + 简单测试条件（C1） |
 | 软体大变形 FEM | 未搭工具链 | FEM 环境与算力 |
-| 外形网格水密与精修 | 本地无 Blender | 三视图/3D 模型，或图形环境（B1） |
+| 外形网格水密与精修 | 当前网格非水密、尚未曲面精修 | 三视图/3D 模型，或图形环境（B1） |
 | 样机加工装配 | 依赖外形与选型定稿 | 加工渠道与预算（C3） |
 
 ## 6. 关键复现命令
 
 ```bash
-make setup     # 安装依赖
+make setup-lite # 安装低资源无头仿真依赖
+make test      # 模型和 LIPM 回归测试
 make check     # 校验模型：质量、CoM、关节数
-make stand     # 站立仿真：关节静态载荷
+make check-lipm # 运行低算力 1D LIPM 数学基线
+make check-lipm-2d # 运行基于脚底几何的 2D LIPM
+make check-neutral # 运行 MuJoCo 零扰动中立位接触检查
+make check-torque # 运行 torque PD 中立持角
+make check-balance-diagnostic # 运行第一版姿态扰动恢复原型
+make check-com-balance-tune # 扫描 CoM 位置/速度反馈增益
+make check-wrench-response # 检查 MuJoCo 外力/力矩分量方向
+make stand-baseline # 旧位置伺服失败基线（已知会倒地，不是站立验收）
 ```
 
 详细步骤见 [`QUICKSTART.md`](QUICKSTART.md)。

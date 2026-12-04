@@ -1,52 +1,167 @@
-"""力矩执行器底层 PD 持角测试（阶段 B 前置）。
-τ = Kp(θd-θ) - Kd·θ̇，ctrl 直接为力矩。验证力矩链路稳定保形，不做高层平衡。
+"""Torque-space joint PD hold baseline for the corrected Baymax model.
+
+This validates the motor interface and zero-disturbance neutral pose only.
+It is not a torso-balance controller or a perturbation-recovery test.
 """
-import mujoco, numpy as np, sys
+from __future__ import annotations
 
-m = mujoco.MjModel.from_xml_path("baymax_torque.xml")
-d = mujoco.MjData(m)
+import argparse
+import math
+from dataclasses import dataclass
+from pathlib import Path
 
-jnames = ["head_yaw","L_sh_pitch","L_sh_roll","L_elbow","R_sh_pitch","R_sh_roll","R_elbow",
-          "L_hip_pitch","L_hip_roll","L_knee","L_ankle",
-          "R_hip_pitch","R_hip_roll","R_knee","R_ankle"]
-adr  = [m.joint(n).qposadr[0] for n in jnames]
-vadr = [m.joint(n).dofadr[0]  for n in jnames]
-KNEE = jnames.index("L_knee"); KNEE_R = jnames.index("R_knee")
+import mujoco
 
-Kp = float(sys.argv[1]) if len(sys.argv)>1 else 60.0
-Kd = float(sys.argv[2]) if len(sys.argv)>2 else 6.0
-PELVIS_Z = 0.67
+try:
+    from .stance import JOINT_NAMES, load_neutral_stand
+except ImportError:  # Running as: python sim/torque_pd.py
+    from stance import JOINT_NAMES, load_neutral_stand
 
-mujoco.mj_resetData(m, d)
-d.qpos[0:3] = [0, 0, PELVIS_Z]
-mujoco.mj_forward(m, d)
 
-N = 3000
-log = {"com_z":[],"pitch":[],"roll":[],"knee":[]}
+MODEL_PATH = Path(__file__).with_name("baymax_torque.xml")
+@dataclass(frozen=True)
+class TorqueHoldResult:
+    duration_s: float
+    root_height_m: float
+    com_height_m: float
+    horizontal_drift_m: float
+    tilt_rad: float
+    max_joint_angle_rad: float
+    peak_abs_torque_nm: float
+    left_foot_contact: bool
+    right_foot_contact: bool
+    final_contacts: int
 
-def tilt():
-    w,x,y,z = d.qpos[3:7]
-    pitch=np.arctan2(2*(w*y+x*z),1-2*(y*y+z*z))
-    roll =np.arctan2(2*(w*x+y*z),1-2*(x*x+z*z))
-    return pitch,roll
 
-for step in range(N):
-    tau=np.zeros(m.nu)
-    for i,n in enumerate(jnames):
-        th=d.qpos[adr[i]]; thd=d.qvel[vadr[i]]
-        des = -0.05 if i in (KNEE,KNEE_R) else 0.0
-        tau[i]=Kp*(des-th)-Kd*thd
-    d.ctrl[:]=tau
-    mujoco.mj_step(m,d)
+def simulate(
+    *,
+    duration_s: float = 2.0,
+    kp_nm_rad: float = 600.0,
+    kd_nm_s_rad: float = 8.0,
+) -> TorqueHoldResult:
+    """Hold the canonical bent-knee neutral stance with torque PD."""
+    for name, value in (
+        ("duration_s", duration_s),
+        ("kp_nm_rad", kp_nm_rad),
+        ("kd_nm_s_rad", kd_nm_s_rad),
+    ):
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"{name} must be finite and greater than zero")
 
-    pitch,roll=tilt(); com=d.subtree_com[1]
-    log["com_z"].append(com[2]); log["pitch"].append(pitch); log["roll"].append(roll)
-    log["knee"].append(d.qpos[adr[KNEE]])
+    model = mujoco.MjModel.from_xml_path(str(MODEL_PATH))
+    data = mujoco.MjData(model)
+    dt = float(model.opt.timestep)
+    steps = max(1, math.ceil(duration_s / dt))
 
-tail=slice(int(N*0.7),N)
-fell=min(log["com_z"])<0.18
-print("=== 力矩 PD 持角  Kp=%.0f Kd=%.1f ==="%(Kp,Kd))
-print("坍塌/倒地:",fell)
-print("CoM z 初/末 %.3f/%.3f 最小 %.3f"%(log["com_z"][0],log["com_z"][-1],min(log["com_z"])))
-print("末段 pitch %.1f deg |roll|max %.1f deg"%(np.degrees(np.mean(log["pitch"][tail])),np.degrees(np.max(np.abs(log["roll"][tail])))))
-print("膝角末段均值 %.2f rad"%np.mean(log["knee"][tail]))
+    root_id = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, "root"))
+    root_qadr = int(model.jnt_qposadr[root_id])
+    floor_id = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "floor"))
+    left_foot_id = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "L_foot_g"))
+    right_foot_id = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "R_foot_g"))
+
+    targets = load_neutral_stand(model, data)
+    joints: list[tuple[str, int, int, int, float]] = []
+    for name in JOINT_NAMES:
+        joint_id = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, name))
+        actuator_id = int(
+            mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_ACTUATOR, f"{name}_mj")
+        )
+        joints.append(
+            (
+                name,
+                int(model.jnt_qposadr[joint_id]),
+                int(model.jnt_dofadr[joint_id]),
+                actuator_id,
+                targets[name],
+            )
+        )
+
+    initial_xy = data.qpos[root_qadr : root_qadr + 2].copy()
+    peak_abs_torque = 0.0
+
+    for _ in range(steps):
+        for _, qadr, dadr, actuator_id, target in joints:
+            angle = float(data.qpos[qadr])
+            velocity = float(data.qvel[dadr])
+            torque = kp_nm_rad * (target - angle) - kd_nm_s_rad * velocity
+            lower, upper = model.actuator_ctrlrange[actuator_id]
+            torque = min(float(upper), max(float(lower), torque))
+            data.ctrl[actuator_id] = torque
+            peak_abs_torque = max(peak_abs_torque, abs(torque))
+        mujoco.mj_step(model, data)
+
+    quaternion = data.qpos[root_qadr + 3 : root_qadr + 7]
+    qx, qy = float(quaternion[1]), float(quaternion[2])
+    tilt = 2.0 * math.asin(min(1.0, math.hypot(qx, qy)))
+    horizontal = data.qpos[root_qadr : root_qadr + 2]
+    drift = float(math.hypot(
+        float(horizontal[0] - initial_xy[0]),
+        float(horizontal[1] - initial_xy[1]),
+    ))
+
+    joint_angles = [
+        abs(float(data.qpos[qadr]) - target)
+        for _, qadr, _, _, target in joints
+    ]
+    contacted = set()
+    for i in range(data.ncon):
+        contact = data.contact[i]
+        pair = (int(contact.geom1), int(contact.geom2))
+        if floor_id in pair:
+            contacted.add(pair[1] if pair[0] == floor_id else pair[0])
+
+    return TorqueHoldResult(
+        duration_s=steps * dt,
+        root_height_m=float(data.qpos[root_qadr + 2]),
+        com_height_m=float(data.subtree_com[1, 2]),
+        horizontal_drift_m=drift,
+        tilt_rad=tilt,
+        max_joint_angle_rad=max(joint_angles, default=0.0),
+        peak_abs_torque_nm=peak_abs_torque,
+        left_foot_contact=left_foot_id in contacted,
+        right_foot_contact=right_foot_id in contacted,
+        final_contacts=int(data.ncon),
+    )
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Run zero-disturbance torque-space joint PD hold baseline."
+    )
+    parser.add_argument("--duration", type=float, default=2.0)
+    parser.add_argument("--kp", type=float, default=600.0, help="joint proportional gain (Nm/rad)")
+    parser.add_argument("--kd", type=float, default=8.0, help="joint derivative gain (Nm s/rad)")
+    args = parser.parse_args()
+    try:
+        result = simulate(
+            duration_s=args.duration,
+            kp_nm_rad=args.kp,
+            kd_nm_s_rad=args.kd,
+        )
+    except ValueError as exc:
+        parser.error(str(exc))
+
+    print("=== Torque PD joint-hold baseline (not a balance test) ===")
+    print(f"simulated duration: {result.duration_s:.3f} s")
+    print(f"root / CoM height: {result.root_height_m:.4f} / {result.com_height_m:.4f} m")
+    print(f"horizontal root drift: {result.horizontal_drift_m:.6f} m")
+    print(f"root tilt: {math.degrees(result.tilt_rad):.4f} deg")
+    print(f"maximum joint deviation: {math.degrees(result.max_joint_angle_rad):.4f} deg")
+    print(f"peak commanded torque: {result.peak_abs_torque_nm:.3f} Nm")
+    print(f"left / right foot contact: {result.left_foot_contact} / {result.right_foot_contact}")
+    print(f"final contact count: {result.final_contacts}")
+
+    passed = (
+        result.root_height_m > 0.70
+        and result.horizontal_drift_m < 0.03
+        and result.tilt_rad < math.radians(4.0)
+        and result.max_joint_angle_rad < math.radians(2.5)
+        and result.left_foot_contact
+        and result.right_foot_contact
+    )
+    print("result:", "PASS torque PD hold" if passed else "FAIL torque PD hold")
+    return 0 if passed else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

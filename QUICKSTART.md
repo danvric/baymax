@@ -1,153 +1,139 @@
 # QUICKSTART · 操作说明
 
-> 目标：从零把这套东西跑起来，10 分钟内看到结果。所有命令都已在本仓库实测通过。
+> 先用最低依赖确认项目可运行，再逐级推进控制原型。低配电脑不需要先安装完整科研工具链。
+>
+> 当前低算力改动还在未合并的 PR #1 中，下面的 clone 命令会直接下载该分支；PR 合并后再改回默认仓库地址即可。
 
-## 1. 环境要求
+## 1. 环境建议
 
-| 项 | 要求 | 本次实测环境 |
-|---|---|---|
-| 系统 | Linux / macOS / Windows+WSL2 | Ubuntu, Linux |
-| Python | 3.10+ | 3.12.11 |
-| MuJoCo | 4.1.0 | 4.1.0 |
-| 内存 | 1 G 够跑静态仿真 | — |
-| 显卡 | 不需要（静态仿真纯 CPU） | — |
-
-## 2. 安装
-
-```bash
-git clone <仓库地址> baymax-replica
-cd baymax-replica
-pip install -r requirements.txt
-```
-
-或者一步到位：
-
-```bash
-make setup
-```
-
-> MuJoCo 4.x 已内置渲染后端，不需要再单独装 `mujoco-py` 或 mujoco 二进制包。
-
-## 3. 三条核心命令
-
-### 3.1 校验模型（先跑这个）
-
-```bash
-make check
-# 等价于：cd sim && python3 inspect.py
-```
-
-**正常输出应该长这样：**
-
-```
-nq 22 nv 21 nbody 18 njnt 16 nu 15
-total mass kg: 34.2
-CoM xyz: [0. 0. 0.623]  CoM height z: 0.623
-```
-
-三个数字要对上：
-
-- `nu 15` → 15 个执行器 = 15 DOF ✅
-- `34.2` → 整机质量 kg ✅
-- `0.623` → 质心高度 m ✅
-
-对不上说明模型被改过，去看 `docs/04_仿真建模报告.md` 的原始口径。
-
-### 3.2 站立载荷（核心数据来源）
-
-```bash
-make stand
-# 等价于：cd sim && python3 stand.py
-```
-
-这个脚本让机器人保持直立对称位形，输出每个关节的静态重力矩。
-
-**关键读数：**
-
-| 关节 | 静态力矩 |
+| 项目 | 建议 |
 |---|---|
-| 髋 pitch | ≈ ±165–169 Nm |
-| 膝 | ≈ 173–177 Nm |
-| 踝 | ≈ -18 ~ +30 Nm |
-| 直立对称位形下躯干/头/臂 | ≈ 0（重力被对称结构抵消） |
+| 系统 | Windows 10/11、Linux、macOS 或 WSL2 |
+| Python | 3.12 x64 |
+| 仿真依赖 | MuJoCo Core 4.1.0（无头、CPU） |
+| GPU | 当前模型检查与低维 LIPM 不需要独立 GPU |
+| 磁盘 | 先安装最小依赖；网格处理阶段再装完整依赖 |
 
-这几组数直接决定了腿关节的选型档位，是 `docs/10` 和 `docs/17`（BOM）的输入。
+**说明**：当前低算力路线先做 CoM/ZMP 解析模型，再做模型坐标审计，最后才将控制接入 MuJoCo。运行速度慢可以接受，不要求实时播放或实时优化。1D LIPM 通过不代表 15 DOF 机器人已经站稳。
 
-> ⚠️ `stand.py` 只算**静态重力矩**。它不模拟动力学，也不判断能不能站住。判断站不站得住要跑到第 4 节。
+## 2. Windows 10/11 安装
 
-### 3.3 观察失败现象（理解为什么要 MPC）
+先安装 Python 3.12 x64。打开 PowerShell，逐条执行：
 
-```bash
-cd sim
-python3 stand_balance.py     # 基础 P 反馈
-python3 controller_stand.py  # 踝-髋策略基线
+```powershell
+git clone --branch ai/phase-b-model-audit --single-branch https://github.com/danvric/baymax.git
+cd baymax
+
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+
+python -m pip install --upgrade pip
+python -m pip install -r requirements-lite.txt
 ```
 
-这两个脚本会**翻倒**。这不是 bug，这是结论：
+如果 PowerShell 阻止虚拟环境激活，在当前窗口执行：
 
-- `stand_balance.py`：加大足底 + 提高摩擦 + 下腹配重 + P 反馈 → 仍然侧翻
-- `controller_stand.py`：踝-髋简单策略 → 短暂维持后失效
-
-**它们存在的意义是证明"比例反馈解不了双足自持站立"**，详见 `docs/09_平衡与运动控制方案.md`。别试图调参救它，方向错了。
-
-## 4. 力矩执行器版本
-
-```bash
-cd sim
-python3 torque_pd.py
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\.venv\Scripts\Activate.ps1
 ```
 
-用 `baymax_torque.xml`（motor 力矩执行器，髋/膝限幅 ±180 Nm）跑 PD 持角。
+Linux / macOS / WSL2 使用：
 
-⚠️ **已知坑**：如果给 `motor` 加 `gear` 放大再手写 PD，增益会失配导致 NaN 爆掉。`torque_pd.py` 里的写法是绕过这个坑的版本，改参数时注意。
+```bash
+git clone --branch ai/phase-b-model-audit --single-branch https://github.com/danvric/baymax.git
+cd baymax
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements-lite.txt
+```
+
+低依赖文件只安装 MuJoCo Core，适合无头模型检查。重新生成网格时，再安装完整依赖：
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+## 3. 第一次运行
+
+在仓库根目录执行：
+
+```powershell
+python -m unittest discover -s tests -v
+python sim\inspect_model.py
+python sim\lipm_balance.py
+python sim\lipm_balance_2d.py
+python sim\neutral_stance.py
+python sim\torque_pd.py
+python sim\torque_balance.py
+python sim\tune_com_balance.py
+python sim\leg_ik.py
+python sim\leg_ik.py --lateral -0.03
+python sim\leg_ik.py --model 17dof --lateral -0.03
+python sim\single_support.py
+python sim\com_balance.py --force-location pelvis --force-y 2.5
+```
+
+以上命令分别做：
+1. 回归测试：检查15 DOF主模型和独立17 DOF踝roll实验模型、关节/执行器映射、34.2 kg质量与CoM基线，以及LIPM、接触、控制器和腿IK测试。默认零位形CoM z≈0.677 m；弯膝neutral_stand位形CoM z≈0.6601 m。
+2. 模型检查：打印 DOF、质量、质心。
+3. 一维 LIPM：验证单轴 CoM/ZMP 反馈基线。
+4. 二维 LIPM：从15 DOF主模型XML脚底碰撞盒推导双脚/单脚支撑矩形，分别测试横向与前后扰动、ZMP饱和。
+5. 中立位接触检查：用 MuJoCo 做 2 秒零扰动物理仿真，检查骨盆高度、姿态、关节偏移以及左右脚是否持续接触地面。
+6. 力矩 PD 持角：验证 15 路 motor 执行器的低扭矩中立位持角。
+7. 力矩姿态恢复：给 pelvis 施加 X/Y 小幅短时力矩扰动，测试髋 pitch/roll 姿态跟踪是否恢复；这不是 CoM/ZMP 全身控制或步态测试。
+8. CoM/本体外力：分别在整机CoM点和pelvis刚体施加短时水平力；后者额外引入力矩，更接近推本体，但不是躯干外壳表面的精确施力。
+9. 腿部IK对照：15 DOF执行 `python sim\leg_ik.py --lateral -0.03`；17 DOF实验变体执行 `python sim\leg_ik.py --model 17dof --lateral -0.03`。两者只比较单腿运动学与脚底平面，不模拟动态支撑。
+
+两个 LIPM 脚本都只是解析数学模型，不包含关节动力学、完整三维接触、躯干动力学或执行器限幅。二维脚本使用 XML 碰撞盒的平面投影。中立位接触检查会运行真实 MuJoCo 碰撞/动力学，但只验证零扰动的短时双脚支撑。力矩姿态恢复脚本只在当前简化模型和指定扰动下验证髋姿态反馈，不含 CoM/ZMP、WBC/MPC、单脚支撑或步态。
+
+## 4. 旧版站立脚本的解释
+
+需要复现旧基线时再运行：
+
+```powershell
+cd sim
+python stand.py
+```
+
+这是旧位置伺服失败基线：机器人先自由下落，再用固定关节目标运行。末态 actuator force 不是直立静态重力矩，也不是步态峰值。历史记录的髋/膝 165–179 Nm、踝约 40 Nm 均暂停采信，不能用于电机采购或定型。
+
+stand_balance.py、controller_stand.py 是修正前旧控制基线。当前 torque_pd.py 是新的力矩 PD 持角基线，torque_balance.py 是第一版小扰动恢复原型；`tune_com_balance.py` 是理想化 CoM 外力诊断扫描。CoM 项只是髋目标角上的启发式修正，不是 LIPM-ZMP 预览/WBC/MPC，也没有验证横向 CoM 主动控制；这些脚本均不等同完整双足站立验收。不要把“脚本能运行”理解为“机器人能稳定站立或行走”。
 
 ## 5. 外形网格
 
-### 5.1 看现成网格
+查看现成模型时，直接打开 model 目录中的 OBJ/STL 与三视图 PNG。
 
-```bash
-# 三视投影校验图（直接打开看图）
-open model/baymax_mesh_v2_views.png      # macOS
-xdg-open model/baymax_mesh_v2_views.png  # Linux
-```
-
-三个版本：
-
-| 文件 | 说明 |
-|---|---|
-| `model/baymax_mesh.*` | v1 拼合粗坯（胶囊+盒体拼的，关节处有断层） |
-| `model/baymax_implicit.*` | 隐式融合版（metaball + marching cubes，18037 顶点 / 48208 面） |
-| `model/baymax_mesh_v2.*` | **2.0 m 校正版**：法线统一、体积有效，但**仍非 watertight** |
-
-### 5.2 重新生成网格
+重新生成网格需要完整依赖：
 
 ```bash
 cd sim
-python3 build_mesh.py      # 拼合粗坯 → ../model/
-python3 build_implicit.py  # 隐式融合 → ../model/
-python3 view_mesh.py       # 三视投影图 → ../model/baymax_views.png
+python build_mesh.py
+python build_implicit.py
+python view_mesh.py
 ```
-
-生成后务必用 `view_mesh.py` 出三视图肉眼校验比例，不要只信顶点数。
 
 ## 6. 常见问题
 
-| 现象 | 原因 | 处理 |
-|---|---|---|
-| `ModuleNotFoundError: mujoco` | 依赖没装 | `pip install -r requirements.txt` |
-| `XML Error: mesh file not found` | 工作目录不对 | 脚本必须 `cd sim` 后运行，模型用相对路径引用 `../model/` |
-| 仿真几秒后 NaN | 力矩增益过大 / gear 放大 | 见第 4 节的坑，参考 `torque_pd.py` |
-| 机器人一开始就倒 | **正常**，当前无平衡控制器 | 见第 3.3 节，这是待解决项不是 bug |
-| 网格看起来头细脖子长 | v2 网格未精修 | 已知缺陷，需 Blender 精修（`docs/08`） |
+| 现象 | 处理 |
+|---|---|
+| ModuleNotFoundError: mujoco | 确认虚拟环境已激活，再安装 requirements-lite.txt |
+| XML 提示找不到 OBJ | 从仓库根目录按操作说明运行；不要单独移动 XML 文件 |
+| pip 没有可用 wheel | 检查 Python 是否为 64 位、版本是否为 3.11+ |
+| 旧站立脚本运行后倒地 | 当前已知失败基线，不是安装错误 |
+| 网格生成缺少模块 | 安装完整 requirements.txt |
 
-## 7. 从零到"能验证文档结论"的最短路径
+## 7. 最短验证命令
 
 ```bash
-make setup && make check && make stand
+python -m unittest discover -s tests -v
+python sim/inspect_model.py
+python sim/lipm_balance.py
+python sim/lipm_balance_2d.py
+python sim/neutral_stance.py
+python sim/torque_pd.py
+python sim/torque_balance.py
 ```
 
-三条命令，输出对上 `nu 15 / 34.2 / 0.623 / 髋膝 165–179 Nm`，就说明：
-
-- 模型没坏
-- `docs/04`、`docs/09`、`docs/10`、`docs/21` 里的数都可信
-- 你可以放心往下做 A1（平衡控制）
+通过代表模型文件、拓扑/质量、足底接触几何、关节轴/正向运动、零扰动持角和指定小/中扰动姿态恢复测试通过各自的回归项；二维 LIPM 仍只是数学模型。完整 CoM/ZMP 闭环、单脚支撑和步态仍需继续验证，并按 docs/16 验收。

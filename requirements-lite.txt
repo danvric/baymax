@@ -1,0 +1,3 @@
+# Minimal headless environment for model checks and analytical control prototypes.
+# Core-only MuJoCo omits Studio/viewer dependencies; mesh generation uses requirements.txt.
+mujoco-core==4.1.0

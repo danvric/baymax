@@ -1,0 +1,97 @@
+name: MuJoCo model validation
+
+on:
+  push:
+    branches:
+      - main
+      - "ai/**"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  model-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-lite.txt
+
+      - name: Install minimal headless dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-lite.txt
+
+      # Tune the exploratory controllers before enforcing their regression thresholds.
+      - name: Sweep low-compute torque balance gains
+        run: make check-balance-tune
+
+      - name: Sweep exploratory CoM feedback gains under pushes
+        run: make check-com-balance-tune
+
+      - name: Tune torque-PD neutral hold gains
+        run: make check-torque-pd-tune
+
+      - name: Run model and LIPM regression tests
+        run: make test
+
+      - name: Run model inspection
+        run: make check
+
+      - name: Run low-cost LIPM demos
+        run: |
+          make check-lipm
+          make check-lipm-2d
+
+      - name: Run neutral-pose MuJoCo contact check
+        run: make check-neutral
+
+      - name: Run torque PD neutral-hold baseline
+        run: make check-torque
+
+      - name: Run exploratory torque attitude recovery diagnostic
+        run: make check-balance-diagnostic
+
+      - name: Probe direct pelvis-body horizontal push
+        run: make check-pelvis-push
+
+      - name: Compare torque feedback sign conventions
+        run: make check-balance-sweep
+
+      - name: Audit actuator reaction directions
+        run: make check-actuator-response
+
+      - name: Audit MuJoCo applied-wrench component directions
+        run: make check-wrench-response
+
+      - name: Run LIPM capture-step planner example
+        run: make check-footstep-planner
+
+      - name: Run swing-foot trajectory example
+        run: make check-swing-trajectory
+
+      - name: Run leg inverse-kinematics example
+        run: make check-leg-ik
+
+      - name: Compare lateral IK on the 15-DOF model
+        run: make check-leg-ik-lateral
+
+      - name: Compare lateral IK on the 17-DOF ankle-roll model
+        run: make check-leg-ik-17dof-lateral
+
+      - name: Probe 17-DOF single-support contact dynamics
+        run: make check-single-support
+
+      - name: Reproduce legacy position-servo baseline (expected to fail)
+        run: make stand-baseline
