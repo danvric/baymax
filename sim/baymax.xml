@@ -130,10 +130,10 @@
     <position name="R_sh_pitch_mj" joint="R_sh_pitch" kp="25" kv="2.0" ctrlrange="-2.5 2.0"/>
     <position name="R_sh_roll_mj" joint="R_sh_roll" kp="18" kv="1.5" ctrlrange="-1.5 1.5"/>
     <position name="R_elbow_mj" joint="R_elbow" kp="18" kv="1.5" ctrlrange="-2.2 0.3"/>
-    <position name="L_hip_pitch_mj" joint="L_hip_pitch" kp="120" kv="8" ctrlrange="-1.5 1.5"/>
-    <position name="L_hip_roll_mj" joint="L_hip_roll" kp="80" kv="6" ctrlrange="-0.8 0.8"/>
-    <position name="L_knee_mj" joint="L_knee" kp="120" kv="8" ctrlrange="-2.4 0.2"/>
-    <position name="L_ankle_mj" joint="L_ankle" kp="80" kv="6" ctrlrange="-0.8 0.8"/>
+    <position name="L_hip_pitch_mj" joint="L_hip_pitch" kp="450" kv="30" ctrlrange="-1.5 1.5"/>
+    <position name="L_hip_roll_mj" joint="L_hip_roll" kp="300" kv="20" ctrlrange="-0.8 0.8"/>
+    <position name="L_knee_mj" joint="L_knee" kp="450" kv="30" ctrlrange="-2.4 0.2"/>
+    <position name="L_ankle_mj" joint="L_ankle" kp="300" kv="20" ctrlrange="-0.8 0.8"/>
     <position name="R_hip_pitch_mj" joint="R_hip_pitch" kp="120" kv="8" ctrlrange="-1.5 1.5"/>
     <position name="R_hip_roll_mj" joint="R_hip_roll" kp="80" kv="6" ctrlrange="-0.8 0.8"/>
     <position name="R_knee_mj" joint="R_knee" kp="120" kv="8" ctrlrange="-2.4 0.2"/>
