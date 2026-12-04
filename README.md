@@ -117,6 +117,8 @@ make check-lipm-2d # 运行基于脚底几何的 2D LIPM
 make check-neutral # 运行 MuJoCo 零扰动中立位接触检查
 make check-torque # 运行 torque PD 中立持角
 make check-balance-diagnostic # 运行第一版姿态扰动恢复原型
+make check-com-balance-tune # 扫描 CoM 位置/速度反馈增益
+make check-wrench-response # 检查 MuJoCo 外力/力矩分量方向
 make stand-baseline # 旧位置伺服失败基线（已知会倒地，不是站立验收）
 ```
 
