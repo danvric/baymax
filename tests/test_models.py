@@ -78,7 +78,9 @@ class ModelRegressionTests(unittest.TestCase):
                 com = data.subtree_com[1]
                 self.assertTrue(all(math.isfinite(float(v)) for v in com))
                 self.assertAlmostEqual(float(com[0]), 0.0, places=3)
-                self.assertAlmostEqual(float(com[1]), 0.0, places=3)
+                # The two sole inertials share a small +Y offset (0.06 m local),
+                # giving the complete model a reproducible 1.4 mm forward CoM offset.
+                self.assertAlmostEqual(float(com[1]), 0.0014, places=3)
                 self.assertAlmostEqual(float(com[2]), 0.677, places=3)
 
     def test_positive_single_joint_motion_matches_frame_convention(self) -> None:
