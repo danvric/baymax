@@ -4,14 +4,16 @@
 
 ### 新增
 - 增加 MuJoCo 模型回归测试与无头 GitHub Actions 验证流程；新增 `make test`。
-- 增加 `requirements-lite.txt`，可只安装无头 MuJoCo Core；新增 1D/2D LIPM 低算力数学原型、对应测试，以及 MuJoCo 中立位接触检查。
+- 增加 `requirements-lite.txt`，可只安装无头 MuJoCo Core；新增 1D/2D LIPM 低算力数学原型、MuJoCo 中立位接触检查、torque PD 持角和第一版髋姿态扰动恢复原型。
 - 新增 Windows / Linux 轻量安装步骤，拆分 A1-Lite（低算力控制原型）与 A1-Full（全身物理闭环）。
 
 ### 修复
 - 更正旧 `stand.py` 数据口径：它打印的是自由下落与固定位置伺服失败仿真的末态力矩，并非静态重力矩/步态峰值；165–179 Nm、约 40 Nm 暂停作为选型数据。
 - 修正两套 XML 的 pitch/roll/knee/ankle/elbow 关节轴；把脚底盒放到地面并缩窄脚宽，消除左右脚重叠；使用碰撞掩码屏蔽粗略机器人代理几何之间的不合理自碰撞。
 - 新增单关节正向运动、唯一脚底—地面接触对、零位形足底高度和 2 秒零扰动中立位持角回归测试；更新双脚支撑宽度为 0.70 m。
-- 收窄控制结论：修正前的旧控制基线失败不能证明所有位置/比例反馈方法不可行；受扰平衡仍待当前模型验证。
+- 新增 `actuator_response.py` 关节反作用方向审计、`tune_torque_balance.py` 增益/扰动幅值扫描，以及 X/Y 单轴与双轴 torque-balance 回归测试。
+- 第一版髋 pitch/roll 姿态跟踪在双轴各 0.75 Nm、50 ms 的扰动下通过；没有 CoM/ZMP 全身反馈、单脚支撑与步态，不视为完整双足平衡控制。
+- 收窄控制结论：修正前的旧控制基线失败不能证明所有位置/比例反馈方法不可行；当前第一版姿态反馈只在指定模型/扰动范围通过。
 - 将 `sim/inspect.py` 重命名为 `sim/inspect_model.py`，避免与 Python 标准库模块重名；同步修复入口命令及文档。
 
 版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。本项目为文档+仿真工程，版本号反映**方案完整度**而非软件功能。
