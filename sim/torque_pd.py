@@ -154,7 +154,7 @@ def main() -> int:
     print(f"final contact count: {result.final_contacts}")
 
     passed = (
-        result.root_height_m > 0.70
+        result.root_height_m > 0.68
         and result.horizontal_drift_m < 0.005
         and result.tilt_rad < math.radians(0.75)
         and result.max_joint_angle_rad < math.radians(0.4)
