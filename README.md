@@ -100,7 +100,7 @@ baymax-replica/
 
 | 缺口 | 当前边界 | 下一步 |
 |---|---|---|
-| 双足自持站立与步态闭环 | 已测试的固定位置/P反馈基线未站稳；已完成零位形接触、关节轴与正向运动审计；受扰平衡仍待验证 | 先用普通电脑跑 1D/2D LIPM、ZMP 约束和离线短仿真；复杂 WBC/MPC 太慢时再用云端 CPU（A1） |
+| 完整双足平衡与步态 | 第一版髋姿态力矩控制已通过指定小/中扰动恢复测试；尚无 CoM/ZMP 全身反馈、单脚支撑和步态 | 继续加入 CoM/ZMP 反馈，扩大扰动覆盖，再做单脚支撑/踏步（A1） |
 | 外皮气压-刚度实物标定 | 需要膜材试样与按压台架 | 材料小样 + 简单测试条件（C1） |
 | 软体大变形 FEM | 未搭工具链 | FEM 环境与算力 |
 | 外形网格水密与精修 | 当前网格非水密、尚未曲面精修 | 三视图/3D 模型，或图形环境（B1） |
@@ -115,6 +115,8 @@ make check     # 校验模型：质量、CoM、关节数
 make check-lipm # 运行低算力 1D LIPM 数学基线
 make check-lipm-2d # 运行基于脚底几何的 2D LIPM
 make check-neutral # 运行 MuJoCo 零扰动中立位接触检查
+make check-torque # 运行 torque PD 中立持角
+make check-balance-diagnostic # 运行第一版姿态扰动恢复原型
 make stand-baseline # 旧位置伺服失败基线（已知会倒地，不是站立验收）
 ```
 
