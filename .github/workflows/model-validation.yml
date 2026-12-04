@@ -71,6 +71,9 @@ jobs:
       - name: Run swing-foot trajectory example
         run: make check-swing-trajectory
 
+      - name: Tune torque-PD neutral hold gains
+        run: make check-torque-pd-tune
+
       - name: Sweep exploratory CoM feedback gains under pushes
         run: make check-com-balance-tune
 
