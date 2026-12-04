@@ -17,7 +17,8 @@ def _score(result: object) -> tuple[float, bool]:
         result.final_com_velocity_x_m_s, result.final_com_velocity_y_m_s
     )
     score = (
-        final_tilt_deg
+        (0.0 if result.recovered else 1000.0)
+        + final_tilt_deg
         + 80.0 * com_error
         + 20.0 * com_speed
         + 30.0 * result.root_drift_m
