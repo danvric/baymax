@@ -53,5 +53,8 @@ jobs:
       - name: Run exploratory torque attitude recovery diagnostic
         run: make check-balance-diagnostic
 
+      - name: Compare torque feedback sign conventions
+        run: make check-balance-sweep
+
       - name: Reproduce legacy position-servo baseline (expected to fail)
         run: make stand-baseline
