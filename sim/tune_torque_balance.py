@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import math
 
-from sim.torque_balance import simulate
+from torque_balance import simulate
 
 
 def main() -> int:
