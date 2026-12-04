@@ -56,5 +56,8 @@ jobs:
       - name: Compare torque feedback sign conventions
         run: make check-balance-sweep
 
+      - name: Audit actuator reaction directions
+        run: make check-actuator-response
+
       - name: Reproduce legacy position-servo baseline (expected to fail)
         run: make stand-baseline
