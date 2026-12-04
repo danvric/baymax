@@ -68,6 +68,9 @@ jobs:
       - name: Run LIPM capture-step planner example
         run: make check-footstep-planner
 
+      - name: Run swing-foot trajectory example
+        run: make check-swing-trajectory
+
       - name: Sweep exploratory CoM feedback gains under pushes
         run: make check-com-balance-tune
 
