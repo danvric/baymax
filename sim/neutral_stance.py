@@ -55,6 +55,7 @@ def simulate(duration_s: float = 2.0) -> NeutralStanceResult:
     mujoco.mj_forward(model, data)
     initial_xy = data.qpos[root_qposadr : root_qposadr + 2].copy()
     initial_com_xy = data.subtree_com[1, :2].copy()
+    initial_com_height = float(data.subtree_com[1, 2])
     initial_contact_pairs = []
     for i in range(data.ncon):
         contact = data.contact[i]
@@ -97,9 +98,12 @@ def simulate(duration_s: float = 2.0) -> NeutralStanceResult:
         if floor_id in pair:
             contacted.add(pair[1] if pair[0] == floor_id else pair[0])
 
+    final_com_height = float(data.subtree_com[1, 2])
     return NeutralStanceResult(
         duration_s=steps * dt,
         root_height_m=float(data.qpos[root_qposadr + 2]),
+        initial_com_height_m=initial_com_height,
+        final_com_height_m=final_com_height,
         horizontal_drift_m=drift,
         tilt_rad=tilt,
         max_joint_angle_rad=max_joint_angle,
