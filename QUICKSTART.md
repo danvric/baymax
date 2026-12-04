@@ -69,17 +69,20 @@ python sim\torque_pd.py
 python sim\torque_balance.py
 python sim\tune_com_balance.py
 python sim\leg_ik.py
+python sim\leg_ik.py --lateral -0.03
+python sim\leg_ik.py --model 17dof --lateral -0.03
 ```
 
 以上命令分别做：
-1. 回归测试：检查两个 XML 模型能否加载、15 个关节/执行器映射、34.2 kg 质量与 CoM z≈0.677 m 基线，以及 LIPM 测试。
+1. 回归测试：检查15 DOF主模型和独立17 DOF踝roll实验模型、关节/执行器映射、34.2 kg质量与CoM基线，以及LIPM、接触、控制器和腿IK测试。默认零位形CoM z≈0.677 m；弯膝neutral_stand位形CoM z≈0.6601 m。
 2. 模型检查：打印 DOF、质量、质心。
 3. 一维 LIPM：验证单轴 CoM/ZMP 反馈基线。
-4. 二维 LIPM：从 XML 脚底碰撞盒推导双脚/单脚支撑矩形，分别测试横向与前后扰动、ZMP 饱和。
+4. 二维 LIPM：从15 DOF主模型XML脚底碰撞盒推导双脚/单脚支撑矩形，分别测试横向与前后扰动、ZMP饱和。
 5. 中立位接触检查：用 MuJoCo 做 2 秒零扰动物理仿真，检查骨盆高度、姿态、关节偏移以及左右脚是否持续接触地面。
 6. 力矩 PD 持角：验证 15 路 motor 执行器的低扭矩中立位持角。
 7. 力矩姿态恢复：给 pelvis 施加 X/Y 小幅短时力矩扰动，测试髋 pitch/roll 姿态跟踪是否恢复；这不是 CoM/ZMP 全身控制或步态测试。
-8. CoM 平移反馈扫描：用 `mj_applyFT` 在整机 CoM 上施加 X/Y 水平外力，扫描髋目标中的 CoM 偏移/线速度修正。该工况用于隔离平移，不等同真实躯干受推。
+8. CoM/本体外力：分别在整机CoM点和pelvis刚体施加短时水平力；后者额外引入力矩，更接近推本体，但不是躯干外壳表面的精确施力。
+9. 腿部IK对照：15 DOF执行 `python sim\leg_ik.py --lateral -0.03`；17 DOF实验变体执行 `python sim\leg_ik.py --model 17dof --lateral -0.03`。两者只比较单腿运动学与脚底平面，不模拟动态支撑。
 
 两个 LIPM 脚本都只是解析数学模型，不包含关节动力学、完整三维接触、躯干动力学或执行器限幅。二维脚本使用 XML 碰撞盒的平面投影。中立位接触检查会运行真实 MuJoCo 碰撞/动力学，但只验证零扰动的短时双脚支撑。力矩姿态恢复脚本只在当前简化模型和指定扰动下验证髋姿态反馈，不含 CoM/ZMP、WBC/MPC、单脚支撑或步态。
 
