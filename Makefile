@@ -1,6 +1,6 @@
 PY ?= python3
 
-.PHONY: help setup setup-lite check check-lipm check-lipm-2d check-neutral check-torque check-balance-diagnostic check-balance-sweep check-actuator-response check-balance-tune check-balance-stress check-com-balance-tune check-wrench-response check-footstep-planner check-swing-trajectory check-torque-pd-tune check-leg-ik stand stand-baseline test test-controller mesh clean
+.PHONY: help setup setup-lite check check-lipm check-lipm-2d check-neutral check-torque check-balance-diagnostic check-balance-sweep check-actuator-response check-balance-tune check-balance-stress check-com-balance-tune check-wrench-response check-footstep-planner check-swing-trajectory check-torque-pd-tune check-leg-ik check-leg-ik-lateral check-leg-ik-17dof check-leg-ik-17dof-lateral stand stand-baseline test test-controller mesh clean
 
 help:
 	@echo "make setup          安装完整开发依赖（含网格处理与可视化）"
