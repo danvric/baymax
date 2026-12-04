@@ -62,6 +62,9 @@ jobs:
       - name: Sweep low-compute torque balance gains
         run: make check-balance-tune
 
+      - name: Audit MuJoCo applied-wrench component directions
+        run: make check-wrench-response
+
       - name: Sweep exploratory CoM feedback gains under pushes
         run: make check-com-balance-tune
 
