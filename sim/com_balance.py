@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import mujoco
+import numpy as np
 
 MODEL_PATH = Path(__file__).with_name("baymax_torque.xml")
 JOINT_NAMES = (
@@ -64,6 +65,7 @@ def simulate(
     com_roll_sign: int = 1,
     disturbance_force_x_n: float = 0.0,
     disturbance_force_y_n: float = 0.0,
+    force_at_system_com: bool = True,
     disturbance_start_s: float = 0.35,
     disturbance_duration_s: float = 0.05,
 ) -> CoMBalanceResult:
@@ -127,11 +129,24 @@ def simulate(
 
     for step in range(steps):
         time_s = step * dt
+        data.qfrc_applied[:] = 0.0
+        data.xfrc_applied[pelvis_id, :] = 0.0
         if disturbance_start_s <= time_s < disturbance_start_s + disturbance_duration_s:
-            data.xfrc_applied[pelvis_id, 0] = disturbance_force_x_n
-            data.xfrc_applied[pelvis_id, 1] = disturbance_force_y_n
-        else:
-            data.xfrc_applied[pelvis_id, 0:2] = 0.0
+            force = np.array(
+                [disturbance_force_x_n, disturbance_force_y_n, 0.0],
+                dtype=float,
+            )
+            if force_at_system_com:
+                # Apply the horizontal force at the current whole-robot CoM,
+                # avoiding an additional moment about that CoM.
+                torque = np.zeros(3, dtype=float)
+                point = data.subtree_com[1].copy()
+                mujoco.mj_applyFT(
+                    model, data, force, torque, point, pelvis_id, data.qfrc_applied
+                )
+            else:
+                # Alternative test: apply the wrench at the pelvis body CoM.
+                data.xfrc_applied[pelvis_id, :3] = force
 
         pitch, roll = _tilt_x_y(data.qpos[root_qadr + 3 : root_qadr + 7])
         # Use MuJoCo's subtree COM velocity, not the floating-base velocity.
