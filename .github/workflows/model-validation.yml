@@ -65,6 +65,9 @@ jobs:
       - name: Audit MuJoCo applied-wrench component directions
         run: make check-wrench-response
 
+      - name: Run LIPM capture-step planner example
+        run: make check-footstep-planner
+
       - name: Sweep exploratory CoM feedback gains under pushes
         run: make check-com-balance-tune
 
