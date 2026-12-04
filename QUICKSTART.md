@@ -66,7 +66,7 @@ python sim\lipm_balance.py
 python sim\lipm_balance_2d.py
 ```
 
-三条命令分别做：
+以上命令分别做：
 1. 回归测试：检查两个 XML 模型能否加载、15 个关节/执行器映射、34.2 kg 质量与 CoM z≈0.623 m 基线，以及 LIPM 测试。
 2. 模型检查：打印 DOF、质量、质心。
 3. 一维 LIPM：验证单轴 CoM/ZMP 反馈基线。
