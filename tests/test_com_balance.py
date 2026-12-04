@@ -53,6 +53,22 @@ class CoMBalanceTests(unittest.TestCase):
     def test_medium_combined_com_push_is_recovered(self) -> None:
         self.assert_recovered(self.run_case(7.5, 7.5))
 
+    def test_small_pelvis_body_push_is_recovered(self) -> None:
+        result = simulate(
+            duration_s=2.0,
+            com_pitch_gain_rad_m=5.0,
+            com_pitch_rate_gain_rad_s_m=0.0,
+            com_roll_gain_rad_m=2.0,
+            com_roll_rate_gain_rad_s_m=0.5,
+            com_pitch_sign=-1,
+            com_roll_sign=1,
+            disturbance_force_y_n=2.5,
+            disturbance_start_s=0.35,
+            disturbance_duration_s=0.05,
+            force_at_system_com=False,
+        )
+        self.assert_recovered(result)
+
 
 if __name__ == "__main__":
     unittest.main()
