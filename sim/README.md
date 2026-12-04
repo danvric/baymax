@@ -11,9 +11,12 @@ sim/
 ├── inspect_model.py      模型检查：DOF / 质量 / CoM / 关节轴 / 脚底高度
 ├── lipm_balance.py       1D LIPM 低算力数学原型（非实体/全身仿真）
 ├── lipm_balance_2d.py    2D LIPM：按 XML 脚底盒约束 X/Y ZMP（非步态仿真）
+├── stance.py             共享中立站姿关键帧加载器（控制器共用）
 ├── neutral_stance.py     MuJoCo 零扰动中立位接触检查（非平衡验收）
 ├── torque_pd.py          15 路 motor 关节 PD 中立持角基线
 ├── torque_balance.py     髋姿态力矩反馈的小扰动恢复原型（非全身控制）
+├── footstep_planner.py   LIPM capture-point 单步落脚点几何规划
+├── swing_trajectory.py   五次多项式摆动脚运动学参考
 ├── actuator_response.py  悬空单关节 +1 Nm 反作用方向审计
 ├── tune_torque_balance.py 小扰动力矩姿态反馈增益扫描
 ├── com_balance.py        CoM 偏移/线速度启发式髋目标控制实验
@@ -43,6 +46,8 @@ python sim/lipm_balance.py
 python sim/lipm_balance_2d.py
 python sim/neutral_stance.py
 python sim/torque_pd.py
+python sim/torque_balance.py --pitch-sign 1 --roll-sign 1
+python sim/com_balance.py
 python sim/torque_balance.py
 python sim/tune_com_balance.py
 python -m unittest discover -s tests -v
