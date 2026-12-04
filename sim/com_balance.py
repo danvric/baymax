@@ -117,6 +117,7 @@ def simulate(
     mujoco.mj_resetData(model, data)
     data.qpos[root_qadr : root_qadr + 3] = (0.0, 0.0, 0.72)
     mujoco.mj_forward(model, data)
+    mujoco.mj_subtreeVel(model, data)
     initial_root_xy = data.qpos[root_qadr : root_qadr + 2].copy()
     initial_com_xy = data.subtree_com[1, :2].copy()
 
@@ -133,14 +134,16 @@ def simulate(
             data.xfrc_applied[pelvis_id, 0:2] = 0.0
 
         pitch, roll = _tilt_x_y(data.qpos[root_qadr + 3 : root_qadr + 7])
-        # Free-joint velocity convention: linear xyz then angular xyz.
-        linear_velocity = data.qvel[root_dadr : root_dadr + 3]
+        # Use MuJoCo's subtree COM velocity, not the floating-base velocity.
+        # Angular velocity still comes from the free-joint rotational qvel entries.
+        mujoco.mj_subtreeVel(model, data)
         angular_velocity = data.qvel[root_dadr + 3 : root_dadr + 6]
         com = data.subtree_com[1, :2]
+        com_velocity = data.subtree_linvel[1]
         com_dx = float(com[0] - initial_com_xy[0])
         com_dy = float(com[1] - initial_com_xy[1])
-        com_vx = float(linear_velocity[0])
-        com_vy = float(linear_velocity[1])
+        com_vx = float(com_velocity[0])
+        com_vy = float(com_velocity[1])
 
         # Heuristic CoM-to-hip target mapping; this is not a ZMP solver.
         desired_pitch = pitch + com_pitch_sign * (
@@ -175,11 +178,13 @@ def simulate(
         peak_tilt = max(peak_tilt, math.hypot(pitch, roll))
 
     final_pitch, final_roll = _tilt_x_y(data.qpos[root_qadr + 3 : root_qadr + 7])
+    mujoco.mj_subtreeVel(model, data)
     final_com = data.subtree_com[1, :2]
+    final_com_velocity = data.subtree_linvel[1]
     com_dx = float(final_com[0] - initial_com_xy[0])
     com_dy = float(final_com[1] - initial_com_xy[1])
-    com_vx = float(data.qvel[root_dadr])
-    com_vy = float(data.qvel[root_dadr + 1])
+    com_vx = float(final_com_velocity[0])
+    com_vy = float(final_com_velocity[1])
     root_xy = data.qpos[root_qadr : root_qadr + 2]
     root_drift = float(math.hypot(
         float(root_xy[0] - initial_root_xy[0]),
