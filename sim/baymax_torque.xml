@@ -3,7 +3,8 @@
   <option timestep="0.005" iterations="50"/>
   <default>
     <joint armature="0.02" damping="0.2" limited="true"/>
-    <geom contype="1" conaffinity="1" condim="3" friction="1.2 0.05 0.01" margin="0.002"/>
+    <!-- Collision masks: body proxies collide with the floor, not other robot links. -->
+    <geom contype="1" conaffinity="0" condim="3" friction="1.2 0.05 0.01" margin="0.002"/>
   </default>
 
   <asset>
@@ -12,7 +13,7 @@
 
   <worldbody>
     <light diffuse=".7 .7 .7" pos="0 0 4" dir="0 0 -1"/>
-    <geom name="floor" type="plane" size="3 3 0.05" condim="3"/>
+    <geom name="floor" type="plane" size="3 3 0.05" condim="3" contype="4" conaffinity="3"/>
 
     <!-- Robot frame: +X left, +Y forward, +Z up; pitch axes are X, roll axes are Y. -->
     <body name="pelvis" pos="0 0 0.72">
@@ -83,7 +84,7 @@
               <joint name="L_ankle" type="hinge" axis="1 0 0" range="-0.8 0.8"/>
               <inertial pos="0 0 -0.12" mass="2.2" diaginertia="0.050 0.050 0.025"/>
               <geom name="L_shin_g" type="capsule" size="0.12 0.075" pos="0 0 0.075" rgba="0.93 0.93 0.95 1"/>
-              <geom name="L_foot_g" type="box" size="0.22 0.20 0.05" pos="0 0.06 -0.16" friction="1.5 0.1 0.02" rgba="0.90 0.90 0.92 1"/>
+              <geom name="L_foot_g" type="box" size="0.17 0.20 0.05" pos="0 0.06 -0.16" contype="2" conaffinity="0" friction="1.5 0.1 0.02" rgba="0.90 0.90 0.92 1"/>
             </body>
           </body>
         </body>
@@ -104,7 +105,7 @@
               <joint name="R_ankle" type="hinge" axis="1 0 0" range="-0.8 0.8"/>
               <inertial pos="0 0 -0.12" mass="2.2" diaginertia="0.050 0.050 0.025"/>
               <geom name="R_shin_g" type="capsule" size="0.12 0.075" pos="0 0 0.075" rgba="0.93 0.93 0.95 1"/>
-              <geom name="R_foot_g" type="box" size="0.22 0.20 0.05" pos="0 0.06 -0.16" friction="1.5 0.1 0.02" rgba="0.90 0.90 0.92 1"/>
+              <geom name="R_foot_g" type="box" size="0.17 0.20 0.05" pos="0 0.06 -0.16" contype="2" conaffinity="0" friction="1.5 0.1 0.02" rgba="0.90 0.90 0.92 1"/>
             </body>
           </body>
         </body>
