@@ -79,7 +79,7 @@ class ModelRegressionTests(unittest.TestCase):
                 self.assertTrue(all(math.isfinite(float(v)) for v in com))
                 self.assertAlmostEqual(float(com[0]), 0.0, places=3)
                 self.assertAlmostEqual(float(com[1]), 0.0, places=3)
-                self.assertAlmostEqual(float(com[2]), 0.623, places=3)
+                self.assertAlmostEqual(float(com[2]), 0.683, places=3)
 
     def test_positive_single_joint_motion_matches_frame_convention(self) -> None:
         # Positive pitch about +X moves a downward link toward +Y (forward).
@@ -131,6 +131,33 @@ class ModelRegressionTests(unittest.TestCase):
                         moved_x, baseline_x - 1e-5,
                         f"positive {joint_name} should move its distal link toward -X",
                     )
+
+    def test_leg_kinematic_chain_matches_skeletal_dimension_baseline(self) -> None:
+        # Nominal neutral geometry: hip pitch/roll axes co-located, thigh 0.30 m,
+        # shin 0.30 m, ankle axis 0.12 m above the sole.
+        for variant in MODEL_PATHS:
+            with self.subTest(variant=variant):
+                model = self.load_model(variant)
+                data = mujoco.MjData(model)
+                mujoco.mj_forward(model, data)
+
+                for side in ("L", "R"):
+                    ids = {
+                        name: named_id(model, mujoco.mjtObj.mjOBJ_JOINT, f"{side}_{name}")
+                        for name in ("hip_pitch", "hip_roll", "knee", "ankle")
+                    }
+                    anchors = {
+                        name: data.xanchor[joint_id]
+                        for name, joint_id in ids.items()
+                    }
+                    distance = lambda a, b: math.sqrt(sum(
+                        (float(anchors[a][axis]) - float(anchors[b][axis])) ** 2
+                        for axis in range(3)
+                    ))
+                    self.assertAlmostEqual(distance("hip_pitch", "hip_roll"), 0.0, places=6)
+                    self.assertAlmostEqual(distance("hip_roll", "knee"), 0.30, places=6)
+                    self.assertAlmostEqual(distance("knee", "ankle"), 0.30, places=6)
+                    self.assertAlmostEqual(float(anchors["ankle"][2]), 0.12, places=6)
 
     def test_pitch_and_roll_axes_match_documented_robot_frame(self) -> None:
         # Robot frame: +X left, +Y forward, +Z up. Pitch rotates about X;
@@ -184,7 +211,7 @@ class ModelRegressionTests(unittest.TestCase):
                     shin_bottom = float(data.geom_xpos[shin_id, 2] - shin_extent)
 
                     self.assertAlmostEqual(foot_bottom, 0.0, places=6)
-                    self.assertGreaterEqual(shin_bottom, 0.0)
+                    self.assertGreater(shin_bottom, 0.02)
                     self.assertLessEqual(shin_bottom, foot_top)
                     self.assertTrue(
                         any(
