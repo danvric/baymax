@@ -60,6 +60,26 @@ class LegIKTests(unittest.TestCase):
         )
         self.assertGreater(result.lateral_normal_error, 0.02)
 
+    def test_17dof_ankle_roll_keeps_sole_flat_during_lateral_foot_shift(self) -> None:
+        model_17dof = mujoco.MjModel.from_xml_path(
+            str(ROOT / "sim" / "baymax_torque_17dof.xml")
+        )
+        data_17dof = mujoco.MjData(model_17dof)
+        load_neutral_stand(model_17dof, data_17dof)
+        foot_id = int(
+            mujoco.mj_name2id(model_17dof, mujoco.mjtObj.mjOBJ_GEOM, "L_foot_g")
+        )
+        current = tuple(float(v) for v in data_17dof.geom_xpos[foot_id])
+        target = (current[0] - 0.03, current[1], current[2])
+        result = solve_leg_ik(
+            model_17dof, data_17dof, side="L", target_xyz_m=target
+        )
+        self.assertTrue(result.has_ankle_roll, msg=f"{result}")
+        self.assertTrue(result.position_reached, msg=f"{result}")
+        self.assertTrue(result.sagittal_foot_level, msg=f"{result}")
+        self.assertTrue(result.flat_sole, msg=f"{result}")
+        self.assertLess(result.lateral_normal_error, math.sin(math.radians(2.0)))
+
 
 if __name__ == "__main__":
     unittest.main()
