@@ -63,6 +63,9 @@ jobs:
       - name: Run exploratory torque attitude recovery diagnostic
         run: make check-balance-diagnostic
 
+      - name: Probe direct pelvis-body horizontal push
+        run: make check-pelvis-push
+
       - name: Compare torque feedback sign conventions
         run: make check-balance-sweep
 
