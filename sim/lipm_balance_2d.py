@@ -18,7 +18,7 @@ from dataclasses import dataclass
 
 # Source: sim/baymax.xml and sim/baymax_torque.xml.
 # Each foot geom is a box with half extents (0.17, 0.20, 0.05) m,
-# local center (0, 0.06, -0.10) m. Hip/foot centerlines are at X = +/-0.18 m.
+# local center (0, 0.06, -0.07) m. Hip/foot centerlines are at X = +/-0.18 m.
 FOOT_HALF_X_M = 0.17
 FOOT_HALF_Y_M = 0.20
 FOOT_CENTER_Y_M = 0.06
@@ -100,7 +100,7 @@ def simulate(
     initial_offset_y_m: float = -0.04,
     initial_velocity_x_m_s: float = 0.0,
     initial_velocity_y_m_s: float = 0.0,
-    com_height_m: float = 0.623,
+    com_height_m: float = 0.683,
     kp: float = 1.6,
     kd_s: float = 0.7,
     dt_s: float = 0.01,
@@ -224,7 +224,7 @@ def main() -> int:
     parser.add_argument("--y0", type=float, default=-0.04, help="initial forward CoM offset from phase reference (m)")
     parser.add_argument("--vx0", type=float, default=0.0, help="initial lateral CoM velocity (m/s)")
     parser.add_argument("--vy0", type=float, default=0.0, help="initial forward CoM velocity (m/s)")
-    parser.add_argument("--height", type=float, default=0.623, help="CoM height (m)")
+    parser.add_argument("--height", type=float, default=0.683, help="CoM height (m)")
     parser.add_argument("--kp", type=float, default=1.6, help="position feedback gain (dimensionless)")
     parser.add_argument("--kd", type=float, default=0.7, help="velocity feedback gain (s)")
     parser.add_argument("--dt", type=float, default=0.01, help="integration step (s)")
