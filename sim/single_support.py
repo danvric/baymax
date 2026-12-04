@@ -267,7 +267,7 @@ def simulate_single_support(
         )
         min_margin = min(min_margin, min(margins))
         rotation = data.xmat[pelvis_id].reshape(3, 3)
-        tilt = math.acos(max(-1.0, min(1.0, float(rotation[8]))))
+        tilt = math.acos(max(-1.0, min(1.0, float(rotation[2, 2]))))
         peak_tilt = max(peak_tilt, tilt)
 
     mujoco.mj_forward(model, data)
