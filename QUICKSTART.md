@@ -65,6 +65,8 @@ python sim\inspect_model.py
 python sim\lipm_balance.py
 python sim\lipm_balance_2d.py
 python sim\neutral_stance.py
+python sim\torque_pd.py
+python sim\torque_balance.py
 ```
 
 以上命令分别做：
@@ -73,8 +75,10 @@ python sim\neutral_stance.py
 3. 一维 LIPM：验证单轴 CoM/ZMP 反馈基线。
 4. 二维 LIPM：从 XML 脚底碰撞盒推导双脚/单脚支撑矩形，分别测试横向与前后扰动、ZMP 饱和。
 5. 中立位接触检查：用 MuJoCo 做 2 秒零扰动物理仿真，检查骨盆高度、姿态、关节偏移以及左右脚是否持续接触地面。
+6. 力矩 PD 持角：验证 15 路 motor 执行器的低扭矩中立位持角。
+7. 力矩姿态恢复：给 pelvis 施加 X/Y 小幅短时力矩扰动，测试髋 pitch/roll 姿态跟踪是否恢复；这不是 CoM/ZMP 全身控制或步态测试。
 
-两个 LIPM 脚本都只是解析数学模型，不包含关节动力学、完整三维接触、躯干动力学或执行器限幅。二维脚本使用 XML 碰撞盒的平面投影。中立位接触检查会运行真实 MuJoCo 碰撞/动力学，但只验证零扰动的短时双脚支撑，不是受扰平衡验收。
+两个 LIPM 脚本都只是解析数学模型，不包含关节动力学、完整三维接触、躯干动力学或执行器限幅。二维脚本使用 XML 碰撞盒的平面投影。中立位接触检查会运行真实 MuJoCo 碰撞/动力学，但只验证零扰动的短时双脚支撑。力矩姿态恢复脚本只在当前简化模型和指定扰动下验证髋姿态反馈，不含 CoM/ZMP、WBC/MPC、单脚支撑或步态。
 
 ## 4. 旧版站立脚本的解释
 
@@ -87,7 +91,7 @@ python stand.py
 
 这是旧位置伺服失败基线：机器人先自由下落，再用固定关节目标运行。末态 actuator force 不是直立静态重力矩，也不是步态峰值。历史记录的髋/膝 165–179 Nm、踝约 40 Nm 均暂停采信，不能用于电机采购或定型。
 
-stand_balance.py、controller_stand.py 和 torque_pd.py 也是旧控制基线；它们尚未通过双足站立验收。不要把“脚本能运行”理解为“机器人能站稳”。
+stand_balance.py、controller_stand.py 是修正前旧控制基线。当前 torque_pd.py 是新的力矩 PD 持角基线，torque_balance.py 是第一版小扰动恢复原型；两者都不等同完整双足站立验收。不要把“脚本能运行”理解为“机器人能稳定站立或行走”。
 
 ## 5. 外形网格
 
@@ -120,6 +124,8 @@ python sim/inspect_model.py
 python sim/lipm_balance.py
 python sim/lipm_balance_2d.py
 python sim/neutral_stance.py
+python sim/torque_pd.py
+python sim/torque_balance.py
 ```
 
-通过代表模型文件、拓扑/质量、足底接触几何、关节轴/正向运动和零扰动中立位接触检查通过各自的回归项；二维 LIPM 仍只是数学模型。受扰站立、CoM/ZMP 闭环、单脚支撑和步态仍需继续验证，并按 docs/16 验收。
+通过代表模型文件、拓扑/质量、足底接触几何、关节轴/正向运动、零扰动持角和指定小/中扰动姿态恢复测试通过各自的回归项；二维 LIPM 仍只是数学模型。完整 CoM/ZMP 闭环、单脚支撑和步态仍需继续验证，并按 docs/16 验收。
