@@ -124,6 +124,8 @@ def simulate_single_step(
     attitude_kd_nm_s_rad: float = 24.0,
     swing_kp_nm_rad: float = 600.0,
     swing_kd_nm_s_rad: float = 8.0,
+    swing_target_velocity_limit_rad_s: float = 3.0,
+    swing_gravity_compensation: bool = False,
     settling_duration_s: float = 0.05,
 ) -> SingleStepResult:
     """Execute one forward swing and touchdown from a prepared single-support pose."""
@@ -159,6 +161,8 @@ def simulate_single_step(
         raise ValueError("swing_kp_nm_rad must be finite and positive")
     if not math.isfinite(swing_kd_nm_s_rad) or swing_kd_nm_s_rad < 0.0:
         raise ValueError("swing_kd_nm_s_rad must be finite and non-negative")
+    if not math.isfinite(swing_target_velocity_limit_rad_s) or swing_target_velocity_limit_rad_s <= 0.0:
+        raise ValueError("swing_target_velocity_limit_rad_s must be finite and positive")
 
     model = mujoco.MjModel.from_xml_path(
         str(Path(__file__).with_name("baymax_torque_17dof.xml"))
@@ -180,6 +184,7 @@ def simulate_single_step(
         -initial_swing_clearance_m,
     ))
     qpos_targets: dict[str, float] = {}
+    swing_qvel_targets: dict[str, float] = {name: 0.0 for name in JOINTS_17}
     joints: dict[str, tuple[int, int, int]] = {}
     for name in JOINTS_17:
         qadr, dadr, actuator = _joint_addresses(model, name)
@@ -216,6 +221,11 @@ def simulate_single_step(
             max_joint_step_rad=0.12,
         )
         for name, angle in result.joint_angles_rad:
+            target_velocity = (angle - qpos_targets[name]) / dt
+            swing_qvel_targets[name] = min(
+                swing_target_velocity_limit_rad_s,
+                max(-swing_target_velocity_limit_rad_s, target_velocity),
+            )
             qpos_targets[name] = angle
         return result.position_reached and result.flat_sole
 
@@ -231,14 +241,19 @@ def simulate_single_step(
         for name, (qadr, dadr, actuator) in joints.items():
             angle = float(data.qpos[qadr])
             velocity = float(data.qvel[dadr])
-            if name in ("L_hip_pitch", "R_hip_pitch") and attitude_kp_nm_rad > 0.0:
+            if name == f"{stance_side}_hip_pitch" and attitude_kp_nm_rad > 0.0:
                 desired = qpos_targets[name] + pitch_x
                 torque = attitude_kp_nm_rad * (desired - angle) + attitude_kd_nm_s_rad * (pitch_rate_x - velocity)
-            elif name in ("L_hip_roll", "R_hip_roll") and attitude_kp_nm_rad > 0.0:
+            elif name == f"{stance_side}_hip_roll" and attitude_kp_nm_rad > 0.0:
                 desired = qpos_targets[name] + roll_y
                 torque = attitude_kp_nm_rad * (desired - angle) + attitude_kd_nm_s_rad * (roll_rate_y - velocity)
             elif name.startswith(f"{swing_side}_"):
-                torque = swing_kp_nm_rad * (qpos_targets[name] - angle) - swing_kd_nm_s_rad * velocity
+                torque = (
+                    swing_kp_nm_rad * (qpos_targets[name] - angle)
+                    + swing_kd_nm_s_rad * (swing_qvel_targets[name] - velocity)
+                )
+                if swing_gravity_compensation:
+                    torque += float(data.qfrc_bias[dadr])
             else:
                 torque = kp_nm_rad * (qpos_targets[name] - angle) - kd_nm_s_rad * velocity
             if bool(model.actuator_ctrllimited[actuator]):
@@ -489,6 +504,8 @@ def main() -> int:
     parser.add_argument("--clearance", type=float, default=0.00)
     parser.add_argument("--swing-kp", type=float, default=600.0)
     parser.add_argument("--swing-kd", type=float, default=8.0)
+    parser.add_argument("--swing-target-velocity-limit", type=float, default=3.0)
+    parser.add_argument("--swing-gravity-compensation", action="store_true")
     args = parser.parse_args()
     result = simulate_single_step(
         stance_side=args.stance_side,
@@ -499,6 +516,8 @@ def main() -> int:
         swing_arc_clearance_m=args.clearance,
         swing_kp_nm_rad=args.swing_kp,
         swing_kd_nm_s_rad=args.swing_kd,
+        swing_target_velocity_limit_rad_s=args.swing_target_velocity_limit,
+        swing_gravity_compensation=args.swing_gravity_compensation,
     )
     print("=== 17-DOF single-step swing/landing probe (not a walking gait) ===")
     print(f"stance/swing: {result.stance_side}/{result.swing_side}")
