@@ -31,27 +31,29 @@ def score(result: object) -> float:
 
 def main() -> int:
     candidates = []
-    shifts = (0.06, 0.10, 0.14, 0.18, 0.22)
-    clearances = (0.03, 0.05, 0.08)
-    gains = (600.0, 900.0)
+    shifts = (0.10, 0.14, 0.18, 0.22)
+    clearances = (0.05, 0.08, 0.12)
+    attitude_gains = (0.0, 200.0, 400.0, 600.0)
     for side in ("L", "R"):
         for shift in shifts:
             for clearance in clearances:
-                for kp in gains:
+                for attitude_kp in attitude_gains:
                     result = simulate_single_support(
                         stance_side=side,
                         lateral_shift_m=shift,
                         swing_clearance_m=clearance,
                         duration_s=1.0,
-                        kp_nm_rad=kp,
+                        kp_nm_rad=600.0,
                         kd_nm_s_rad=8.0,
+                        attitude_kp_nm_rad=attitude_kp,
+                        attitude_kd_nm_s_rad=24.0,
                     )
-                    candidates.append((score(result), side, shift, clearance, kp, result))
+                    candidates.append((score(result), side, shift, clearance, attitude_kp, result))
 
     candidates.sort(key=lambda item: item[0])
     print("=== 17-DOF single-support parameter sweep (diagnostic only) ===")
     print(f"evaluated candidates: {len(candidates)}")
-    print("score side shift[m] lift[m] Kp[Nm/rad] pass margin[m] tilt[deg] drift[m] swing_z[m] contacts[L/R] sat")
+    print("score side shift[m] lift[m] attitudeKp pass margin[m] tilt[deg] drift[m] swing_z[m] contacts[L/R] sat")
     for value, side, shift, clearance, kp, result in candidates[:15]:
         print(
             f"{value:7.2f} {side:>4s} {shift:7.2f} {clearance:7.2f} {kp:11.0f} "
@@ -67,7 +69,7 @@ def main() -> int:
         print(
             "best passing: "
             f"side={best[1]}, shift={best[2]:.3f} m, "
-            f"clearance={best[3]:.3f} m, Kp={best[4]:.0f} Nm/rad"
+            f"clearance={best[3]:.3f} m, attitude Kp={best[4]:.0f} Nm/rad"
         )
     else:
         print("No candidate passed the current one-second single-support criteria.")
