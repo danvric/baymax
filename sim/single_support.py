@@ -258,8 +258,8 @@ def simulate_single_support(
     disturbance_start_s: float = 0.25,
     disturbance_duration_s: float = 0.05,
     com_pitch_gain_rad_m: float = 0.0,
-    com_roll_gain_rad_m: float = 2.0,
-    com_pitch_rate_gain_rad_s_m: float = 0.5,
+    com_roll_gain_rad_m: float = 0.0,
+    com_pitch_rate_gain_rad_s_m: float = 0.0,
     com_roll_rate_gain_rad_s_m: float = 0.0,
     com_pitch_sign: int = -1,
     com_roll_sign: int = 1,
@@ -536,8 +536,8 @@ def main() -> int:
     parser.add_argument("--push-start", type=float, default=0.25)
     parser.add_argument("--push-duration", type=float, default=0.05)
     parser.add_argument("--com-pitch-gain", type=float, default=0.0)
-    parser.add_argument("--com-roll-gain", type=float, default=2.0)
-    parser.add_argument("--com-pitch-rate-gain", type=float, default=0.5)
+    parser.add_argument("--com-roll-gain", type=float, default=0.0)
+    parser.add_argument("--com-pitch-rate-gain", type=float, default=0.0)
     parser.add_argument("--com-roll-rate-gain", type=float, default=0.0)
     parser.add_argument("--com-pitch-sign", type=int, choices=(-1, 1), default=-1)
     parser.add_argument("--com-roll-sign", type=int, choices=(-1, 1), default=1)
