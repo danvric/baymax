@@ -244,6 +244,7 @@ def simulate_single_support(
     attitude_kd_nm_s_rad: float = 24.0,
     pitch_sign: int = 1,
     roll_sign: int = 1,
+    gravity_compensation: bool = True,
 ) -> SingleSupportResult:
     """Run torque-PD hold on a kinematically prepared one-foot stance."""
     if not math.isfinite(duration_s) or duration_s <= 0.0:
@@ -298,6 +299,7 @@ def simulate_single_support(
     min_margin = pose.com_minimum_margin_m
 
     for _ in range(steps):
+        mujoco.mj_forward(model, data)
         quaternion = data.qpos[root_qadr + 3 : root_qadr + 7]
         pitch_x, roll_y = _tilt_x_y(quaternion)
         angular_rate = data.qvel[root_dadr + 3 : root_dadr + 6]
@@ -322,6 +324,8 @@ def simulate_single_support(
                 )
             else:
                 torque = kp_nm_rad * (qpos_targets[name] - angle) - kd_nm_s_rad * velocity
+            if gravity_compensation:
+                torque += float(data.qfrc_bias[dadr])
             if bool(model.actuator_ctrllimited[actuator]):
                 lower, upper = model.actuator_ctrlrange[actuator]
                 clipped = min(float(upper), max(float(lower), torque))
@@ -413,6 +417,7 @@ def main() -> int:
     parser.add_argument("--attitude-kd", type=float, default=24.0)
     parser.add_argument("--pitch-sign", type=int, choices=(-1, 1), default=1)
     parser.add_argument("--roll-sign", type=int, choices=(-1, 1), default=1)
+    parser.add_argument("--no-gravity-compensation", action="store_true")
     args = parser.parse_args()
     model = mujoco.MjModel.from_xml_path(
         str(__import__("pathlib").Path(__file__).with_name("baymax_torque_17dof.xml"))
@@ -436,6 +441,7 @@ def main() -> int:
         attitude_kd_nm_s_rad=args.attitude_kd,
         pitch_sign=args.pitch_sign,
         roll_sign=args.roll_sign,
+        gravity_compensation=not args.no_gravity_compensation,
     )
     print("=== Single-support feasibility probe (17 DOF, no push) ===")
     print(f"stance side: {result.stance_side}")
