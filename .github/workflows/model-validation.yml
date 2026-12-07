@@ -99,5 +99,8 @@ jobs:
       - name: Probe 17-DOF single-support disturbance recovery
         run: make check-single-support-disturbance
 
+      - name: Scan adverse single-support push boundaries
+        run: make check-single-support-limits
+
       - name: Reproduce legacy position-servo baseline (expected to fail)
         run: make stand-baseline
