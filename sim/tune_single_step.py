@@ -28,31 +28,32 @@ def score(result: object) -> float:
 def main() -> int:
     candidates = []
     for side in ("L", "R"):
-        for lateral_shift in (0.155, 0.17):
-            for step_inward in (0.00, 0.03, 0.05, 0.08):
-                for duration in (0.80, 1.00):
-                    for clearance in (0.00, 0.02):
-                        for swing_kp in (600.0, 800.0):
-                            for swing_kd in (8.0, 12.0):
-                                result = simulate_single_step(
-                                    stance_side=side,
-                                    lateral_shift_m=lateral_shift,
-                                    step_inward_m=step_inward,
-                                    step_length_m=0.05,
-                                    swing_duration_s=duration,
-                                    swing_arc_clearance_m=clearance,
-                                    swing_kp_nm_rad=swing_kp,
-                                    swing_kd_nm_s_rad=swing_kd,
-                                )
-                                candidates.append((score(result), side, lateral_shift, step_inward, duration, clearance, swing_kp, swing_kd, result))
+        for lateral_shift in (0.17, 0.18):
+            for step_inward in (0.08, 0.10):
+                for step_length in (0.02, 0.03, 0.05):
+                    for initial_clearance in (0.06, 0.08, 0.10):
+                        for double_hold in (0.20, 0.40):
+                            result = simulate_single_step(
+                                stance_side=side,
+                                lateral_shift_m=lateral_shift,
+                                step_inward_m=step_inward,
+                                step_length_m=step_length,
+                                initial_swing_clearance_m=initial_clearance,
+                                swing_duration_s=1.00,
+                                swing_arc_clearance_m=0.0,
+                                double_support_hold_s=double_hold,
+                                swing_kp_nm_rad=600.0,
+                                swing_kd_nm_s_rad=8.0,
+                            )
+                            candidates.append((score(result), side, lateral_shift, step_inward, step_length, initial_clearance, double_hold, result))
     candidates.sort(key=lambda item: item[0])
     print("=== 17-DOF single-step trajectory parameter sweep ===")
     print(f"candidates: {len(candidates)}")
-    print("score side shift inward duration[s] arc[m] swingKp swingKd complete touchdown premature@phase landErr finalErr rootDrift margin tilt trackErr IKfail sat")
-    for value, side, shift, inward, duration, clearance, swing_kp, swing_kd, result in candidates[:20]:
+    print("score side shift inward length clearance doubleHold complete touchdown premature@phase landErr finalErr rootDrift margin tilt trackErr IKfail sat")
+    for value, side, shift, inward, length, initial_clearance, double_hold, result in candidates[:20]:
         print(
-            f"{value:7.2f} {side:>4s} {shift:5.2f} {inward:7.2f} {duration:11.2f} {clearance:6.2f} "
-            f"{swing_kp:7.0f} {swing_kd:7.0f} "
+            f"{value:7.2f} {side:>4s} {shift:5.2f} {inward:7.2f} {length:6.2f} "
+            f"{initial_clearance:9.2f} {double_hold:10.2f} "
             f"{int(result.completed):8d} {int(result.touchdown_detected):9d} "
             f"{str(result.premature_contact_phase):>9s} "
             f"{str(result.touchdown_position_error_m):>8s} {result.final_swing_target_error_m:8.4f} {result.root_drift_m:9.4f} "
@@ -67,8 +68,8 @@ def main() -> int:
         best = passed[0]
         print(
             f"best: stance={best[1]}, shift={best[2]:.3f} m, inward={best[3]:.3f} m, "
-            f"duration={best[4]:.2f} s, arc clearance={best[5]:.2f} m, "
-            f"swing Kp={best[6]:.0f}, Kd={best[7]:.0f}"
+            f"step={best[4]:.3f} m, initial clearance={best[5]:.3f} m, "
+            f"double-support hold={best[6]:.2f} s"
         )
     return 0
 
