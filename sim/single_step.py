@@ -482,7 +482,7 @@ def simulate_single_step(
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run one MuJoCo swing-and-touchdown experiment.")
     parser.add_argument("--stance-side", choices=("L", "R"), default="L")
-    parser.add_argument("--shift", type=float, default=0.17)
+    parser.add_argument("--shift", type=float, default=0.155)
     parser.add_argument("--step-inward", type=float, default=0.04)
     parser.add_argument("--step-length", type=float, default=0.02)
     parser.add_argument("--swing-duration", type=float, default=1.00)
