@@ -39,18 +39,18 @@ def main() -> int:
             for clearance in clearances:
                 for attitude_kp in attitude_gains:
                     for gravity_compensation in (False, True):
-                    result = simulate_single_support(
-                        stance_side=side,
-                        lateral_shift_m=shift,
-                        swing_clearance_m=clearance,
-                        duration_s=1.0,
-                        kp_nm_rad=600.0,
-                        kd_nm_s_rad=8.0,
-                        attitude_kp_nm_rad=attitude_kp,
-                        attitude_kd_nm_s_rad=24.0,
-                        gravity_compensation=gravity_compensation,
-                    )
-                    candidates.append((score(result), side, shift, clearance, attitude_kp, gravity_compensation, result))
+                        result = simulate_single_support(
+                            stance_side=side,
+                            lateral_shift_m=shift,
+                            swing_clearance_m=clearance,
+                            duration_s=1.0,
+                            kp_nm_rad=600.0,
+                            kd_nm_s_rad=8.0,
+                            attitude_kp_nm_rad=attitude_kp,
+                            attitude_kd_nm_s_rad=24.0,
+                            gravity_compensation=gravity_compensation,
+                        )
+                        candidates.append((score(result), side, shift, clearance, attitude_kp, gravity_compensation, result))
 
     candidates.sort(key=lambda item: item[0])
     print("=== 17-DOF single-support parameter sweep (diagnostic only) ===")
