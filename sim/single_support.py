@@ -90,14 +90,46 @@ def _joint_addresses(model: mujoco.MjModel, name: str) -> tuple[int, int, int]:
     return int(model.jnt_qposadr[jid]), int(model.jnt_dofadr[jid]), actuator
 
 
-def _foot_bottom(model: mujoco.MjModel, data: mujoco.MjData, side: str) -> float:
+def _foot_corners_xy(
+    model: mujoco.MjModel, data: mujoco.MjData, side: str
+) -> np.ndarray:
+    """Return the four actual oriented sole-box corners projected to world XY."""
     geom = _geom_id(model, f"{side}_foot_g")
-    normal = data.geom_xmat[geom].reshape(3, 3)[:, 2]
-    # The sole must be nearly level for this simple support-box projection.
-    if float(normal[2]) <= 0.0:
-        raise ValueError("sole normal points away from the ground")
-    half_height = float(model.geom_size[geom, 2])
-    return float(data.geom_xpos[geom, 2] - half_height * abs(float(normal[2])))
+    rotation = data.geom_xmat[geom].reshape(3, 3)
+    half = model.geom_size[geom]
+    local = np.asarray([
+        (-half[0], -half[1], 0.0),
+        ( half[0], -half[1], 0.0),
+        ( half[0],  half[1], 0.0),
+        (-half[0],  half[1], 0.0),
+    ], dtype=float)
+    return data.geom_xpos[geom, :2] + (local @ rotation[:2, :].T)
+
+
+def _polygon_margin_xy(point_xy: np.ndarray, polygon_xy: np.ndarray) -> float:
+    """Minimum signed distance to a convex polygon edge; negative is outside."""
+    area2 = sum(
+        polygon_xy[i, 0] * polygon_xy[(i + 1) % len(polygon_xy), 1]
+        - polygon_xy[(i + 1) % len(polygon_xy), 0] * polygon_xy[i, 1]
+        for i in range(len(polygon_xy))
+    )
+    orientation = 1.0 if area2 >= 0.0 else -1.0
+    margins = []
+    for i, start in enumerate(polygon_xy):
+        edge = polygon_xy[(i + 1) % len(polygon_xy)] - start
+        relative = point_xy - start
+        cross = edge[0] * relative[1] - edge[1] * relative[0]
+        margins.append(orientation * cross / float(np.linalg.norm(edge)))
+    return min(margins)
+
+
+def _foot_bottom(model: mujoco.MjModel, data: mujoco.MjData, side: str) -> float:
+    """Exact lowest world-Z point of an oriented rectangular foot collision box."""
+    geom = _geom_id(model, f"{side}_foot_g")
+    rotation = data.geom_xmat[geom].reshape(3, 3)
+    half = model.geom_size[geom]
+    vertical_radius = float(np.dot(np.abs(rotation[2, :]), half))
+    return float(data.geom_xpos[geom, 2] - vertical_radius)
 
 
 def _contacted_feet(model: mujoco.MjModel, data: mujoco.MjData) -> set[str]:
@@ -167,20 +199,12 @@ def prepare_single_support_pose(
     mujoco.mj_forward(model, data)
 
     com = data.subtree_com[1].copy()
-    foot_x, foot_y = (float(v) for v in data.geom_xpos[stance_geom, :2])
-    half_x = float(model.geom_size[stance_geom, 0])
-    half_y = float(model.geom_size[stance_geom, 1])
+    foot_corners = _foot_corners_xy(model, data, stance_side)
     bounds = (
-        foot_x - half_x, foot_x + half_x,
-        foot_y - half_y, foot_y + half_y,
+        float(np.min(foot_corners[:, 0])), float(np.max(foot_corners[:, 0])),
+        float(np.min(foot_corners[:, 1])), float(np.max(foot_corners[:, 1])),
     )
-    margins = (
-        float(com[0] - bounds[0]),
-        float(bounds[1] - com[0]),
-        float(com[1] - bounds[2]),
-        float(bounds[3] - com[1]),
-    )
-    minimum_margin = min(margins)
+    minimum_margin = _polygon_margin_xy(com[:2], foot_corners)
 
     return SingleSupportPose(
         stance_side=stance_side,
@@ -259,13 +283,8 @@ def simulate_single_support(
 
         mujoco.mj_step(model, data)
         com = data.subtree_com[1]
-        margins = (
-            float(com[0] - support_bounds[0]),
-            float(support_bounds[1] - com[0]),
-            float(com[1] - support_bounds[2]),
-            float(support_bounds[3] - com[1]),
-        )
-        min_margin = min(min_margin, min(margins))
+        current_polygon = _foot_corners_xy(model, data, stance_side)
+        min_margin = min(min_margin, _polygon_margin_xy(com[:2], current_polygon))
         rotation = data.xmat[pelvis_id].reshape(3, 3)
         tilt = math.acos(max(-1.0, min(1.0, float(rotation[2, 2]))))
         peak_tilt = max(peak_tilt, tilt)
@@ -282,12 +301,8 @@ def simulate_single_support(
     swing_bottom = _foot_bottom(model, data, swing_side)
     stance_contact = stance_side in contacts
     swing_contact = swing_side in contacts
-    minimum_margin_final = min(
-        float(final_com[0] - support_bounds[0]),
-        float(support_bounds[1] - final_com[0]),
-        float(final_com[1] - support_bounds[2]),
-        float(support_bounds[3] - final_com[1]),
-    )
+    final_polygon = _foot_corners_xy(model, data, stance_side)
+    minimum_margin_final = _polygon_margin_xy(final_com[:2], final_polygon)
     min_margin = min(min_margin, minimum_margin_final)
     recovered = (
         pose.com_inside_support
