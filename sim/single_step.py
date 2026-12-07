@@ -118,6 +118,8 @@ def simulate_single_step(
     kd_nm_s_rad: float = 8.0,
     attitude_kp_nm_rad: float = 1000.0,
     attitude_kd_nm_s_rad: float = 24.0,
+    swing_kp_nm_rad: float = 1200.0,
+    swing_kd_nm_s_rad: float = 16.0,
     settling_duration_s: float = 0.05,
 ) -> SingleStepResult:
     """Execute one forward swing and touchdown from a prepared single-support pose."""
@@ -147,6 +149,10 @@ def simulate_single_step(
         raise ValueError("attitude_kp_nm_rad must be finite and non-negative")
     if not math.isfinite(attitude_kd_nm_s_rad) or attitude_kd_nm_s_rad < 0.0:
         raise ValueError("attitude_kd_nm_s_rad must be finite and non-negative")
+    if not math.isfinite(swing_kp_nm_rad) or swing_kp_nm_rad <= 0.0:
+        raise ValueError("swing_kp_nm_rad must be finite and positive")
+    if not math.isfinite(swing_kd_nm_s_rad) or swing_kd_nm_s_rad < 0.0:
+        raise ValueError("swing_kd_nm_s_rad must be finite and non-negative")
 
     model = mujoco.MjModel.from_xml_path(
         str(Path(__file__).with_name("baymax_torque_17dof.xml"))
@@ -215,6 +221,8 @@ def simulate_single_step(
             elif name in ("L_hip_roll", "R_hip_roll") and attitude_kp_nm_rad > 0.0:
                 desired = qpos_targets[name] + roll_y
                 torque = attitude_kp_nm_rad * (desired - angle) + attitude_kd_nm_s_rad * (roll_rate_y - velocity)
+            elif name.startswith(f"{swing_side}_"):
+                torque = swing_kp_nm_rad * (qpos_targets[name] - angle) - swing_kd_nm_s_rad * velocity
             else:
                 torque = kp_nm_rad * (qpos_targets[name] - angle) - kd_nm_s_rad * velocity
             if bool(model.actuator_ctrllimited[actuator]):
@@ -293,6 +301,7 @@ def simulate_single_step(
             landing_error = float(
                 np.linalg.norm(actual_swing_xyz - swing_target)
             )
+            touchdown_position_error = landing_error
             if phase < 0.90 or landing_error > 0.02:
                 premature_contact = True
                 premature_contact_phase = phase
@@ -338,6 +347,7 @@ def simulate_single_step(
                 touchdown_error = float(
                     np.linalg.norm(actual_swing_xyz - swing_target)
                 )
+                touchdown_position_error = touchdown_error
                 if touchdown_error <= 0.02:
                     touchdown_detected = True
                     touchdown_time = elapsed
@@ -452,12 +462,16 @@ def main() -> int:
     parser.add_argument("--step-length", type=float, default=0.10)
     parser.add_argument("--swing-duration", type=float, default=0.60)
     parser.add_argument("--clearance", type=float, default=0.04)
+    parser.add_argument("--swing-kp", type=float, default=1200.0)
+    parser.add_argument("--swing-kd", type=float, default=16.0)
     args = parser.parse_args()
     result = simulate_single_step(
         stance_side=args.stance_side,
         step_length_m=args.step_length,
         swing_duration_s=args.swing_duration,
         swing_arc_clearance_m=args.clearance,
+        swing_kp_nm_rad=args.swing_kp,
+        swing_kd_nm_s_rad=args.swing_kd,
     )
     print("=== 17-DOF single-step swing/landing probe (not a walking gait) ===")
     print(f"stance/swing: {result.stance_side}/{result.swing_side}")
