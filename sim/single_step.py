@@ -81,6 +81,8 @@ class SingleStepResult:
     swing_duration_s: float
     touchdown_detected: bool
     touchdown_time_s: float | None
+    touchdown_phase: float | None
+    touchdown_position_error_m: float | None
     premature_swing_contact: bool
     premature_contact_phase: float | None
     max_swing_tracking_error_m: float
@@ -256,6 +258,8 @@ def simulate_single_step(
     swing_geom = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, f"{swing_side}_foot_g"))
     touchdown_detected = False
     touchdown_time: float | None = None
+    touchdown_phase: float | None = None
+    touchdown_position_error: float | None = None
     peak_tilt = 0.0
     elapsed = 0.0
 
@@ -286,13 +290,18 @@ def simulate_single_step(
         )
         swing_contact = swing_side in contacts
         if swing_contact:
-            if phase < 0.98:
+            landing_error = float(
+                np.linalg.norm(actual_swing_xyz - swing_target)
+            )
+            if phase < 0.90 or landing_error > 0.02:
                 premature_contact = True
                 premature_contact_phase = phase
                 swing_contact_before_steps += 1
             else:
                 touchdown_detected = True
                 touchdown_time = elapsed
+                touchdown_phase = phase
+                touchdown_position_error = landing_error
         com = data.subtree_com[1]
         minimum_margin = min(
             minimum_margin,
@@ -326,8 +335,17 @@ def simulate_single_step(
                 float(np.linalg.norm(actual_swing_xyz - np.asarray(landing_xyz, dtype=float))),
             )
             if swing_side in contacts:
-                touchdown_detected = True
-                touchdown_time = elapsed
+                touchdown_error = float(
+                    np.linalg.norm(actual_swing_xyz - swing_target)
+                )
+                if touchdown_error <= 0.02:
+                    touchdown_detected = True
+                    touchdown_time = elapsed
+                    touchdown_phase = 1.0
+                    touchdown_position_error = touchdown_error
+                else:
+                    premature_contact = True
+                    premature_contact_phase = 1.0
                 break
             com = data.subtree_com[1]
             minimum_margin = min(
@@ -343,6 +361,8 @@ def simulate_single_step(
     # DOUBLE SUPPORT: hold the landed foot and verify both contacts persist.
     if touchdown_detected:
         for _ in range(double_steps):
+            ik_ok = update_swing_ik(tuple(float(v) for v in swing_target))
+            swing_ik_failures += int(not ik_ok)
             peak, saturated = apply_controller()
             peak_torque = max(peak_torque, peak)
             saturations += saturated
@@ -380,6 +400,8 @@ def simulate_single_step(
         and swing_contact_before_steps == 0
         and not premature_contact
         and touchdown_detected
+        and touchdown_position_error is not None
+        and touchdown_position_error <= 0.02
         and double_support_contact_steps == double_steps
         and both_final
         and stance_final
@@ -400,6 +422,8 @@ def simulate_single_step(
         swing_duration_s=swing_duration_s,
         touchdown_detected=touchdown_detected,
         touchdown_time_s=touchdown_time,
+        touchdown_phase=touchdown_phase,
+        touchdown_position_error_m=touchdown_position_error,
         premature_swing_contact=premature_contact,
         premature_contact_phase=premature_contact_phase,
         max_swing_tracking_error_m=max_swing_tracking_error,
@@ -438,7 +462,8 @@ def main() -> int:
     print("=== 17-DOF single-step swing/landing probe (not a walking gait) ===")
     print(f"stance/swing: {result.stance_side}/{result.swing_side}")
     print(f"step length: {result.step_length_m:.3f} m")
-    print(f"touchdown: {result.touchdown_detected}; time: {result.touchdown_time_s}")
+    print(f"touchdown: {result.touchdown_detected}; time: {result.touchdown_time_s}; phase: {result.touchdown_phase}")
+    print(f"touchdown position error: {result.touchdown_position_error_m}")
     print(f"premature swing contact: {result.premature_swing_contact} at phase {result.premature_contact_phase}")
     print(f"maximum swing-foot tracking error: {result.max_swing_tracking_error_m:.4f} m")
     print(f"swing IK failures: {result.swing_ik_failures}")
