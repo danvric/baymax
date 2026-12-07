@@ -76,7 +76,7 @@ def simulate_single_step(
     initial_swing_clearance_m: float = 0.10,
     step_length_m: float = 0.10,
     swing_duration_s: float = 0.60,
-    swing_arc_clearance_m: float = 0.04,
+    swing_arc_clearance_m: float = 0.08,
     touchdown_timeout_s: float = 0.10,
     double_support_hold_s: float = 0.20,
     kp_nm_rad: float = 600.0,
@@ -377,7 +377,7 @@ def main() -> int:
     parser.add_argument("--stance-side", choices=("L", "R"), default="L")
     parser.add_argument("--step-length", type=float, default=0.10)
     parser.add_argument("--swing-duration", type=float, default=0.60)
-    parser.add_argument("--clearance", type=float, default=0.04)
+    parser.add_argument("--clearance", type=float, default=0.08)
     args = parser.parse_args()
     result = simulate_single_step(
         stance_side=args.stance_side,
