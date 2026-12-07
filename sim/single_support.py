@@ -241,16 +241,16 @@ def prepare_single_support_pose(
 def simulate_single_support(
     *,
     stance_side: str = "L",
-    lateral_shift_m: float = 0.06,
-    swing_clearance_m: float = 0.03,
+    lateral_shift_m: float = 0.155,
+    swing_clearance_m: float = 0.10,
     duration_s: float = 1.0,
     kp_nm_rad: float = 600.0,
     kd_nm_s_rad: float = 8.0,
-    attitude_kp_nm_rad: float = 400.0,
+    attitude_kp_nm_rad: float = 1000.0,
     attitude_kd_nm_s_rad: float = 24.0,
     pitch_sign: int = 1,
     roll_sign: int = 1,
-    gravity_compensation: bool = True,
+    gravity_compensation: bool = False,
     settling_duration_s: float = 0.05,
 ) -> SingleSupportResult:
     """Run torque-PD hold on a kinematically prepared one-foot stance."""
@@ -453,16 +453,17 @@ def main() -> int:
         description="Probe one-foot support under MuJoCo gravity and contact dynamics."
     )
     parser.add_argument("--stance-side", choices=("L", "R"), default="L")
-    parser.add_argument("--shift", type=float, default=0.06)
-    parser.add_argument("--clearance", type=float, default=0.03)
+    parser.add_argument("--shift", type=float, default=0.155)
+    parser.add_argument("--clearance", type=float, default=0.10)
     parser.add_argument("--duration", type=float, default=1.0)
     parser.add_argument("--kp", type=float, default=600.0)
     parser.add_argument("--kd", type=float, default=8.0)
-    parser.add_argument("--attitude-kp", type=float, default=400.0)
+    parser.add_argument("--attitude-kp", type=float, default=1000.0)
     parser.add_argument("--attitude-kd", type=float, default=24.0)
     parser.add_argument("--pitch-sign", type=int, choices=(-1, 1), default=1)
     parser.add_argument("--roll-sign", type=int, choices=(-1, 1), default=1)
-    parser.add_argument("--no-gravity-compensation", action="store_true")
+    parser.add_argument("--settle-duration", type=float, default=0.05)
+    parser.add_argument("--gravity-compensation", action="store_true")
     args = parser.parse_args()
     model = mujoco.MjModel.from_xml_path(
         str(__import__("pathlib").Path(__file__).with_name("baymax_torque_17dof.xml"))
@@ -486,7 +487,8 @@ def main() -> int:
         attitude_kd_nm_s_rad=args.attitude_kd,
         pitch_sign=args.pitch_sign,
         roll_sign=args.roll_sign,
-        gravity_compensation=not args.no_gravity_compensation,
+        gravity_compensation=args.gravity_compensation,
+        settling_duration_s=args.settle_duration,
     )
     print("=== Single-support feasibility probe (17 DOF, no push) ===")
     print(f"stance side: {result.stance_side}")
