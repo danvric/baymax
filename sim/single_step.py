@@ -213,6 +213,7 @@ def simulate_single_step(
     support_polygon = _foot_corners_xy(model, data, stance_side)
     minimum_margin = _polygon_margin_xy(data.subtree_com[1, :2], support_polygon)
     stance_contact_steps = 0
+    single_support_steps = 0
     swing_contact_before_steps = 0
     double_support_contact_steps = 0
     swing_ik_failures = 0
@@ -239,6 +240,7 @@ def simulate_single_step(
         saturations += saturated
         mujoco.mj_step(model, data)
         elapsed += dt
+        single_support_steps += 1
         contacts = _contacted_feet(model, data)
         stance_contact_steps += int(stance_side in contacts)
         swing_contact = swing_side in contacts
@@ -272,6 +274,7 @@ def simulate_single_step(
             saturations += saturated
             mujoco.mj_step(model, data)
             elapsed += dt
+            single_support_steps += 1
             contacts = _contacted_feet(model, data)
             stance_contact_steps += int(stance_side in contacts)
             if swing_side in contacts:
@@ -325,7 +328,7 @@ def simulate_single_step(
         and pose.swing_ik.position_reached
         and settling_stance_contacts == settle_steps
         and settling_swing_contacts == 0
-        and stance_contact_steps == swing_steps + (wait_steps if not touchdown_detected else 0)
+        and stance_contact_steps == single_support_steps
         and swing_contact_before_steps == 0
         and not premature_contact
         and touchdown_detected
