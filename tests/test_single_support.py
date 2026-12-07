@@ -65,5 +65,39 @@ class SingleSupportPreparationTests(unittest.TestCase):
                 self.assertLess(result.final_tilt_rad, 0.0872664626)
 
 
+    def test_bilateral_single_support_recovers_from_adverse_130n_lateral_push(self) -> None:
+        for side, force_x in (("L", -130.0), ("R", 130.0)):
+            with self.subTest(stance_side=side):
+                result = simulate_single_support(
+                    stance_side=side,
+                    duration_s=1.5,
+                    disturbance_force_xyz_n=(force_x, 0.0, 0.0),
+                    disturbance_start_s=0.35,
+                    disturbance_duration_s=0.05,
+                )
+                self.assertTrue(result.recovered, msg=f"{result}")
+                self.assertEqual(result.disturbance_applied_steps, 10)
+                self.assertEqual(result.stance_contact_steps, 300)
+                self.assertEqual(result.swing_contact_steps, 0)
+                self.assertGreater(result.minimum_com_support_margin_m, 0.0)
+
+    def test_bilateral_single_support_recovers_from_200n_backward_push(self) -> None:
+        for side in ("L", "R"):
+            with self.subTest(stance_side=side):
+                result = simulate_single_support(
+                    stance_side=side,
+                    duration_s=1.5,
+                    disturbance_force_xyz_n=(0.0, -200.0, 0.0),
+                    disturbance_start_s=0.35,
+                    disturbance_duration_s=0.05,
+                )
+                self.assertTrue(result.recovered, msg=f"{result}")
+                self.assertEqual(result.disturbance_applied_steps, 10)
+                self.assertEqual(result.stance_contact_steps, 300)
+                self.assertEqual(result.swing_contact_steps, 0)
+                self.assertGreater(result.minimum_com_support_margin_m, 0.0)
+
+
+
 if __name__ == "__main__":
     unittest.main()
