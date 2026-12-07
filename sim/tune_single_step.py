@@ -17,7 +17,8 @@ def score(result: object) -> float:
         + max(0.0, -result.minimum_com_support_margin_m) * 5000.0
         + max(0.0, result.root_drift_m - 0.05) * 1000.0
         + max(0.0, math.degrees(result.final_tilt_rad) - 5.0) * 10.0
-        + (max(0.0, result.touchdown_position_error_m - 0.02) * 1000.0 if result.touchdown_position_error_m is not None else 100.0)
+        + (max(0.0, result.touchdown_position_error_m - 0.04) * 1000.0 if result.touchdown_position_error_m is not None else 100.0)
+        + result.final_swing_target_error_m * 1000.0
         + result.max_swing_tracking_error_m * 100.0
         + result.swing_ik_failures * 5.0
         + result.saturation_steps * 10.0
@@ -47,14 +48,14 @@ def main() -> int:
     candidates.sort(key=lambda item: item[0])
     print("=== 17-DOF single-step trajectory parameter sweep ===")
     print(f"candidates: {len(candidates)}")
-    print("score side shift inward duration[s] arc[m] swingKp swingKd complete touchdown premature@phase landErr rootDrift margin tilt trackErr IKfail sat")
+    print("score side shift inward duration[s] arc[m] swingKp swingKd complete touchdown premature@phase landErr finalErr rootDrift margin tilt trackErr IKfail sat")
     for value, side, shift, inward, duration, clearance, swing_kp, swing_kd, result in candidates[:20]:
         print(
             f"{value:7.2f} {side:>4s} {shift:5.2f} {inward:7.2f} {duration:11.2f} {clearance:6.2f} "
             f"{swing_kp:7.0f} {swing_kd:7.0f} "
             f"{int(result.completed):8d} {int(result.touchdown_detected):9d} "
             f"{str(result.premature_contact_phase):>9s} "
-            f"{str(result.touchdown_position_error_m):>8s} {result.root_drift_m:9.4f} "
+            f"{str(result.touchdown_position_error_m):>8s} {result.final_swing_target_error_m:8.4f} {result.root_drift_m:9.4f} "
             f"{result.minimum_com_support_margin_m:7.4f} "
             f"{math.degrees(result.final_tilt_rad):6.2f} "
             f"{result.max_swing_tracking_error_m:8.4f} "
