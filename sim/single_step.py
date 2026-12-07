@@ -78,6 +78,7 @@ class SingleStepResult:
     stance_side: str
     swing_side: str
     lateral_shift_m: float
+    step_inward_m: float
     step_length_m: float
     swing_duration_s: float
     touchdown_detected: bool
@@ -108,10 +109,11 @@ class SingleStepResult:
 def simulate_single_step(
     *,
     stance_side: str = "L",
-    lateral_shift_m: float = 0.12,
+    lateral_shift_m: float = 0.155,
     initial_swing_clearance_m: float = 0.10,
-    step_length_m: float = 0.10,
-    swing_duration_s: float = 0.60,
+    step_inward_m: float = 0.05,
+    step_length_m: float = 0.05,
+    swing_duration_s: float = 1.00,
     swing_arc_clearance_m: float = 0.04,
     touchdown_timeout_s: float = 0.10,
     double_support_hold_s: float = 0.20,
@@ -138,6 +140,8 @@ def simulate_single_step(
             raise ValueError(f"{name} must be finite and positive")
     if not math.isfinite(step_length_m) or step_length_m <= 0.0:
         raise ValueError("step_length_m must be finite and positive")
+    if not math.isfinite(step_inward_m) or step_inward_m < 0.0:
+        raise ValueError("step_inward_m must be finite and non-negative")
     if not math.isfinite(swing_arc_clearance_m) or swing_arc_clearance_m < 0.0:
         raise ValueError("swing_arc_clearance_m must be finite and non-negative")
     if not math.isfinite(initial_swing_clearance_m) or initial_swing_clearance_m <= 0.0:
@@ -168,7 +172,12 @@ def simulate_single_step(
     )
     swing_side = "R" if stance_side == "L" else "L"
     swing_start = np.asarray(pose.swing_ik.achieved_xyz_m, dtype=float)
-    swing_target = swing_start + np.asarray((0.0, step_length_m, -initial_swing_clearance_m))
+    inward_sign = 1.0 if stance_side == "L" else -1.0
+    swing_target = swing_start + np.asarray((
+        inward_sign * step_inward_m,
+        step_length_m,
+        -initial_swing_clearance_m,
+    ))
     qpos_targets: dict[str, float] = {}
     joints: dict[str, tuple[int, int, int]] = {}
     for name in JOINTS_17:
@@ -430,6 +439,7 @@ def simulate_single_step(
         stance_side=stance_side,
         swing_side=swing_side,
         lateral_shift_m=lateral_shift_m,
+        step_inward_m=step_inward_m,
         step_length_m=step_length_m,
         swing_duration_s=swing_duration_s,
         touchdown_detected=touchdown_detected,
@@ -461,16 +471,18 @@ def simulate_single_step(
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run one MuJoCo swing-and-touchdown experiment.")
     parser.add_argument("--stance-side", choices=("L", "R"), default="L")
-    parser.add_argument("--shift", type=float, default=0.12)
-    parser.add_argument("--step-length", type=float, default=0.10)
-    parser.add_argument("--swing-duration", type=float, default=0.60)
-    parser.add_argument("--clearance", type=float, default=0.04)
+    parser.add_argument("--shift", type=float, default=0.155)
+    parser.add_argument("--step-inward", type=float, default=0.05)
+    parser.add_argument("--step-length", type=float, default=0.05)
+    parser.add_argument("--swing-duration", type=float, default=1.00)
+    parser.add_argument("--clearance", type=float, default=0.00)
     parser.add_argument("--swing-kp", type=float, default=1200.0)
     parser.add_argument("--swing-kd", type=float, default=16.0)
     args = parser.parse_args()
     result = simulate_single_step(
         stance_side=args.stance_side,
         lateral_shift_m=args.shift,
+        step_inward_m=args.step_inward,
         step_length_m=args.step_length,
         swing_duration_s=args.swing_duration,
         swing_arc_clearance_m=args.clearance,
@@ -480,6 +492,7 @@ def main() -> int:
     print("=== 17-DOF single-step swing/landing probe (not a walking gait) ===")
     print(f"stance/swing: {result.stance_side}/{result.swing_side}")
     print(f"lateral CoM transfer: {result.lateral_shift_m:.3f} m")
+    print(f"step inward: {result.step_inward_m:.3f} m")
     print(f"step length: {result.step_length_m:.3f} m")
     print(f"touchdown: {result.touchdown_detected}; time: {result.touchdown_time_s}; phase: {result.touchdown_phase}")
     print(f"touchdown position error: {result.touchdown_position_error_m}")
