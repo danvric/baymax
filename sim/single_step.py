@@ -111,13 +111,13 @@ def simulate_single_step(
     *,
     stance_side: str = "L",
     lateral_shift_m: float = 0.17,
-    initial_swing_clearance_m: float = 0.10,
-    step_inward_m: float = 0.08,
-    step_length_m: float = 0.05,
+    initial_swing_clearance_m: float = 0.06,
+    step_inward_m: float = 0.04,
+    step_length_m: float = 0.02,
     swing_duration_s: float = 1.00,
     swing_arc_clearance_m: float = 0.04,
     touchdown_timeout_s: float = 0.10,
-    double_support_hold_s: float = 0.20,
+    double_support_hold_s: float = 0.40,
     kp_nm_rad: float = 600.0,
     kd_nm_s_rad: float = 8.0,
     attitude_kp_nm_rad: float = 1000.0,
@@ -478,12 +478,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Run one MuJoCo swing-and-touchdown experiment.")
     parser.add_argument("--stance-side", choices=("L", "R"), default="L")
     parser.add_argument("--shift", type=float, default=0.17)
-    parser.add_argument("--step-inward", type=float, default=0.08)
-    parser.add_argument("--step-length", type=float, default=0.05)
+    parser.add_argument("--step-inward", type=float, default=0.04)
+    parser.add_argument("--step-length", type=float, default=0.02)
     parser.add_argument("--swing-duration", type=float, default=1.00)
     parser.add_argument("--clearance", type=float, default=0.00)
-    parser.add_argument("--swing-kp", type=float, default=1200.0)
-    parser.add_argument("--swing-kd", type=float, default=16.0)
+    parser.add_argument("--swing-kp", type=float, default=600.0)
+    parser.add_argument("--swing-kd", type=float, default=8.0)
     args = parser.parse_args()
     result = simulate_single_step(
         stance_side=args.stance_side,
