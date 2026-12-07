@@ -73,6 +73,14 @@ class SingleSupportResult:
     recovered: bool
 
 
+def _tilt_x_y(quaternion: object) -> tuple[float, float]:
+    """Extract small-angle pitch about X and roll about Y from a unit quaternion."""
+    w, x, y, z = (float(v) for v in quaternion)
+    pitch = math.atan2(2.0 * (w * x + y * z), 1.0 - 2.0 * (x * x + y * y))
+    roll = math.asin(max(-1.0, min(1.0, 2.0 * (w * y - z * x))))
+    return pitch, roll
+
+
 def _geom_id(model: mujoco.MjModel, name: str) -> int:
     result = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, name))
     if result < 0:
