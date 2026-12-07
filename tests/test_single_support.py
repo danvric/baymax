@@ -6,7 +6,7 @@ from pathlib import Path
 
 import mujoco
 
-from sim.single_support import prepare_single_support_pose
+from sim.single_support import prepare_single_support_pose, simulate_single_support
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,6 +41,28 @@ class SingleSupportPreparationTests(unittest.TestCase):
         self.assertGreater(pose.com_minimum_margin_m, 0.0, msg=f"{pose}")
         self.assertAlmostEqual(pose.stance_foot_bottom_m, 0.0, places=3)
         self.assertGreater(pose.swing_foot_bottom_m, 0.01)
+
+
+    def test_left_and_right_one_second_single_support_hold_without_push(self) -> None:
+        for side in ("L", "R"):
+            with self.subTest(stance_side=side):
+                result = simulate_single_support(
+                    stance_side=side,
+                    lateral_shift_m=0.155,
+                    swing_clearance_m=0.10,
+                    duration_s=1.0,
+                    kp_nm_rad=600.0,
+                    kd_nm_s_rad=8.0,
+                    attitude_kp_nm_rad=1000.0,
+                    attitude_kd_nm_s_rad=24.0,
+                    gravity_compensation=False,
+                    settling_duration_s=0.05,
+                )
+                self.assertTrue(result.recovered, msg=f"{result}")
+                self.assertEqual(result.stance_contact_steps, 200)
+                self.assertEqual(result.swing_contact_steps, 0)
+                self.assertLess(result.stance_foot_slip_m, 0.01)
+                self.assertLess(result.final_tilt_rad, 0.0872664626)
 
 
 if __name__ == "__main__":
