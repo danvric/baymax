@@ -77,6 +77,7 @@ def _sample_step_swing(
 class SingleStepResult:
     stance_side: str
     swing_side: str
+    lateral_shift_m: float
     step_length_m: float
     swing_duration_s: float
     touchdown_detected: bool
@@ -107,7 +108,7 @@ class SingleStepResult:
 def simulate_single_step(
     *,
     stance_side: str = "L",
-    lateral_shift_m: float = 0.155,
+    lateral_shift_m: float = 0.12,
     initial_swing_clearance_m: float = 0.10,
     step_length_m: float = 0.10,
     swing_duration_s: float = 0.60,
@@ -118,8 +119,8 @@ def simulate_single_step(
     kd_nm_s_rad: float = 8.0,
     attitude_kp_nm_rad: float = 1000.0,
     attitude_kd_nm_s_rad: float = 24.0,
-    swing_kp_nm_rad: float = 1200.0,
-    swing_kd_nm_s_rad: float = 16.0,
+    swing_kp_nm_rad: float = 600.0,
+    swing_kd_nm_s_rad: float = 8.0,
     settling_duration_s: float = 0.05,
 ) -> SingleStepResult:
     """Execute one forward swing and touchdown from a prepared single-support pose."""
@@ -428,6 +429,7 @@ def simulate_single_step(
     return SingleStepResult(
         stance_side=stance_side,
         swing_side=swing_side,
+        lateral_shift_m=lateral_shift_m,
         step_length_m=step_length_m,
         swing_duration_s=swing_duration_s,
         touchdown_detected=touchdown_detected,
@@ -459,6 +461,7 @@ def simulate_single_step(
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run one MuJoCo swing-and-touchdown experiment.")
     parser.add_argument("--stance-side", choices=("L", "R"), default="L")
+    parser.add_argument("--shift", type=float, default=0.12)
     parser.add_argument("--step-length", type=float, default=0.10)
     parser.add_argument("--swing-duration", type=float, default=0.60)
     parser.add_argument("--clearance", type=float, default=0.04)
@@ -467,6 +470,7 @@ def main() -> int:
     args = parser.parse_args()
     result = simulate_single_step(
         stance_side=args.stance_side,
+        lateral_shift_m=args.shift,
         step_length_m=args.step_length,
         swing_duration_s=args.swing_duration,
         swing_arc_clearance_m=args.clearance,
@@ -475,6 +479,7 @@ def main() -> int:
     )
     print("=== 17-DOF single-step swing/landing probe (not a walking gait) ===")
     print(f"stance/swing: {result.stance_side}/{result.swing_side}")
+    print(f"lateral CoM transfer: {result.lateral_shift_m:.3f} m")
     print(f"step length: {result.step_length_m:.3f} m")
     print(f"touchdown: {result.touchdown_detected}; time: {result.touchdown_time_s}; phase: {result.touchdown_phase}")
     print(f"touchdown position error: {result.touchdown_position_error_m}")
