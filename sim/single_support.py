@@ -39,6 +39,7 @@ class SingleSupportPose:
     stance_side: str
     com_xyz_m: tuple[float, float, float]
     support_bounds_xy_m: tuple[float, float, float, float]
+    support_polygon_xy_m: tuple[tuple[float, float], ...]
     com_inside_support: bool
     com_minimum_margin_m: float
     stance_ik: LegIKResult
@@ -58,6 +59,9 @@ class SingleSupportResult:
     initial_root_xyz_m: tuple[float, float, float]
     final_root_xyz_m: tuple[float, float, float]
     root_drift_m: float
+    stance_foot_slip_m: float
+    stance_contact_steps: int
+    swing_contact_steps: int
     final_tilt_rad: float
     peak_tilt_rad: float
     final_stance_foot_bottom_m: float
@@ -210,6 +214,7 @@ def prepare_single_support_pose(
         stance_side=stance_side,
         com_xyz_m=tuple(float(v) for v in com),
         support_bounds_xy_m=bounds,
+        support_polygon_xy_m=tuple(tuple(float(v) for v in point) for point in foot_corners),
         com_inside_support=minimum_margin >= 0.0,
         com_minimum_margin_m=minimum_margin,
         stance_ik=stance_ik,
@@ -261,11 +266,15 @@ def simulate_single_support(
     initial_root = data.qpos[root_qadr : root_qadr + 3].copy()
     initial_com = data.subtree_com[1].copy()
     support_bounds = pose.support_bounds_xy_m
+    support_polygon = np.asarray(pose.support_polygon_xy_m, dtype=float)
+    stance_foot_initial = data.geom_xpos[_geom_id(model, f"{stance_side}_foot_g")].copy()
     dt = float(model.opt.timestep)
     steps = max(1, math.ceil(duration_s / dt))
     peak_tilt = 0.0
     peak_torque = 0.0
     saturations = 0
+    stance_contact_steps = 0
+    swing_contact_steps = 0
     min_margin = pose.com_minimum_margin_m
 
     for _ in range(steps):
@@ -283,8 +292,10 @@ def simulate_single_support(
 
         mujoco.mj_step(model, data)
         com = data.subtree_com[1]
-        current_polygon = _foot_corners_xy(model, data, stance_side)
-        min_margin = min(min_margin, _polygon_margin_xy(com[:2], current_polygon))
+        min_margin = min(min_margin, _polygon_margin_xy(com[:2], support_polygon))
+        contacted_now = _contacted_feet(model, data)
+        stance_contact_steps += int(stance_side in contacted_now)
+        swing_contact_steps += int(swing_side in contacted_now)
         rotation = data.xmat[pelvis_id].reshape(3, 3)
         tilt = math.acos(max(-1.0, min(1.0, float(rotation[2, 2]))))
         peak_tilt = max(peak_tilt, tilt)
@@ -297,12 +308,13 @@ def simulate_single_support(
     final_rotation = data.xmat[pelvis_id].reshape(3, 3)
     final_tilt = math.acos(max(-1.0, min(1.0, float(final_rotation[2, 2]))))
     root_drift = float(np.linalg.norm(final_root[:2] - initial_root[:2]))
+    stance_foot_final = data.geom_xpos[_geom_id(model, f"{stance_side}_foot_g")]
+    stance_foot_slip = float(np.linalg.norm(stance_foot_final[:2] - stance_foot_initial[:2]))
     stance_bottom = _foot_bottom(model, data, stance_side)
     swing_bottom = _foot_bottom(model, data, swing_side)
     stance_contact = stance_side in contacts
     swing_contact = swing_side in contacts
-    final_polygon = _foot_corners_xy(model, data, stance_side)
-    minimum_margin_final = _polygon_margin_xy(final_com[:2], final_polygon)
+    minimum_margin_final = _polygon_margin_xy(final_com[:2], support_polygon)
     min_margin = min(min_margin, minimum_margin_final)
     recovered = (
         pose.com_inside_support
@@ -312,6 +324,9 @@ def simulate_single_support(
         and swing_bottom > 0.005
         and stance_contact
         and not swing_contact
+        and stance_contact_steps == steps
+        and swing_contact_steps == 0
+        and stance_foot_slip < 0.01
         and minimum_margin_final >= 0.0
         and float(final_root[2]) > 0.68
         and root_drift < 0.04
@@ -328,6 +343,9 @@ def simulate_single_support(
         initial_root_xyz_m=tuple(float(v) for v in initial_root),
         final_root_xyz_m=tuple(float(v) for v in final_root),
         root_drift_m=root_drift,
+        stance_foot_slip_m=stance_foot_slip,
+        stance_contact_steps=stance_contact_steps,
+        swing_contact_steps=swing_contact_steps,
         final_tilt_rad=final_tilt,
         peak_tilt_rad=peak_tilt,
         final_stance_foot_bottom_m=stance_bottom,
@@ -383,6 +401,8 @@ def main() -> int:
     print(f"final stance/swing bottom: {result.final_stance_foot_bottom_m:.4f}/{result.final_swing_foot_bottom_m:.4f} m")
     print(f"stance/swing contact: {result.stance_contact}/{result.swing_contact}")
     print(f"root drift: {result.root_drift_m:.4f} m")
+    print(f"stance-foot slip: {result.stance_foot_slip_m:.4f} m")
+    print(f"stance/swing contact steps: {result.stance_contact_steps}/{result.swing_contact_steps}")
     print(f"final/peak tilt: {math.degrees(result.final_tilt_rad):.3f}/{math.degrees(result.peak_tilt_rad):.3f} deg")
     print(f"peak torque: {result.peak_abs_torque_nm:.2f} Nm; saturation steps: {result.saturation_steps}")
     print("result:", "PASS" if result.recovered else "NOT YET STABLE")
