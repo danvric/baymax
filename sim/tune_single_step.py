@@ -20,6 +20,7 @@ def score(result: object) -> float:
         + (max(0.0, result.touchdown_position_error_m - 0.04) * 1000.0 if result.touchdown_position_error_m is not None else 100.0)
         + result.final_swing_target_error_m * 1000.0
         + result.max_swing_tracking_error_m * 100.0
+        + result.stance_ik_failures * 5.0
         + result.swing_ik_failures * 5.0
         + max(0.0, result.stance_foot_slip_m - 0.01) * 1000.0
         + max(0.0, abs(result.final_swing_foot_bottom_m) - 0.005) * 1000.0
@@ -51,7 +52,7 @@ def main() -> int:
     candidates.sort(key=lambda item: item[0])
     print("=== 17-DOF single-step trajectory parameter sweep ===")
     print(f"candidates: {len(candidates)}")
-    print("score side shift inward length clearance doubleHold complete touchdown premature@phase landErr finalErr rootDrift margin tilt trackErr stanceSlip doubleContact swingBottom IKfail sat")
+    print("score side shift inward length clearance doubleHold complete touchdown premature@phase landErr finalErr rootDrift margin tilt trackErr stanceSlip doubleContact swingBottom stanceIK swingIK sat")
     for value, side, shift, inward, length, initial_clearance, double_hold, result in candidates[:20]:
         print(
             f"{value:7.2f} {side:>4s} {shift:5.2f} {inward:7.2f} {length:6.2f} "
@@ -65,7 +66,7 @@ def main() -> int:
             f"{result.stance_foot_slip_m:9.4f} "
             f"{result.double_support_contact_steps:5d} "
             f"{result.final_swing_foot_bottom_m:10.4f} "
-            f"{result.swing_ik_failures:6d} {result.saturation_steps}"
+            f"{result.stance_ik_failures:7d} {result.swing_ik_failures:7d} {result.saturation_steps}"
         )
     passed = [item for item in candidates if item[-1].completed]
     print(f"passing single-step candidates: {len(passed)}/{len(candidates)}")
