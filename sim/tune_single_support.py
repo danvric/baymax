@@ -24,6 +24,10 @@ def score(result: object) -> float:
         + max(0.0, 0.01 - result.final_swing_foot_bottom_m) * 1000.0
         + max(0.0, 0.68 - result.final_root_xyz_m[2]) * 1000.0
         + result.root_drift_m * 100.0
+        + result.stance_foot_slip_m * 100.0
+        + max(0, 200 - result.stance_contact_steps) * 10.0
+        + result.swing_contact_steps * 10.0
+        + result.settling_swing_contact_steps * 10.0
         + math.degrees(result.final_tilt_rad) * 5.0
         + result.saturation_steps * 10.0
     )
