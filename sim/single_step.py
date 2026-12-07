@@ -427,7 +427,7 @@ def main() -> int:
     parser.add_argument("--stance-side", choices=("L", "R"), default="L")
     parser.add_argument("--step-length", type=float, default=0.10)
     parser.add_argument("--swing-duration", type=float, default=0.60)
-    parser.add_argument("--clearance", type=float, default=0.08)
+    parser.add_argument("--clearance", type=float, default=0.04)
     args = parser.parse_args()
     result = simulate_single_step(
         stance_side=args.stance_side,
