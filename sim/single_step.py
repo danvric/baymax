@@ -110,9 +110,9 @@ class SingleStepResult:
 def simulate_single_step(
     *,
     stance_side: str = "L",
-    lateral_shift_m: float = 0.17,
+    lateral_shift_m: float = 0.155,
     initial_swing_clearance_m: float = 0.06,
-    step_inward_m: float = 0.04,
+    step_inward_m: float = 0.08,
     step_length_m: float = 0.02,
     swing_duration_s: float = 1.00,
     swing_arc_clearance_m: float = 0.04,
@@ -200,6 +200,11 @@ def simulate_single_step(
     def update_swing_ik(target_xyz: tuple[float, float, float]) -> bool:
         ik_data.qpos[:] = data.qpos
         ik_data.qvel[:] = data.qvel
+        # Seed the next IK solve from the previous desired swing-leg solution,
+        # not the lagging physical joints, while retaining the current root pose.
+        for joint_name in JOINTS_17:
+            if joint_name.startswith(f"{swing_side}_"):
+                ik_data.qpos[joints[joint_name][0]] = qpos_targets[joint_name]
         mujoco.mj_forward(model, ik_data)
         result = solve_leg_ik(
             model,
