@@ -98,10 +98,10 @@ def _foot_corners_xy(
     rotation = data.geom_xmat[geom].reshape(3, 3)
     half = model.geom_size[geom]
     local = np.asarray([
-        (-half[0], -half[1], 0.0),
-        ( half[0], -half[1], 0.0),
-        ( half[0],  half[1], 0.0),
-        (-half[0],  half[1], 0.0),
+        (-half[0], -half[1], -half[2]),
+        ( half[0], -half[1], -half[2]),
+        ( half[0],  half[1], -half[2]),
+        (-half[0],  half[1], -half[2]),
     ], dtype=float)
     return data.geom_xpos[geom, :2] + (local @ rotation[:2, :].T)
 
