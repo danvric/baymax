@@ -102,5 +102,8 @@ jobs:
       - name: Scan adverse single-support push boundaries
         run: make check-single-support-limits
 
+      - name: Tune single-support CoM feedback gains
+        run: make check-single-support-com-tune
+
       - name: Reproduce legacy position-servo baseline (expected to fail)
         run: make stand-baseline
