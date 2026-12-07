@@ -17,13 +17,13 @@ except ImportError:
 def main() -> int:
     cases = []
     for axis in ("x", "y"):
-        for magnitude in (2.5, 5.0, 7.5):
+        for magnitude in (15.0, 30.0, 45.0, 60.0):
             for sign in (-1.0, 1.0):
                 force = [0.0, 0.0, 0.0]
                 force[0 if axis == "x" else 1] = sign * magnitude
                 cases.append((f"F{axis}", tuple(force), (0.0, 0.0, 0.0)))
     for axis in ("x", "y"):
-        for magnitude in (0.75, 1.5):
+        for magnitude in (3.0, 6.0, 9.0, 12.0):
             for sign in (-1.0, 1.0):
                 torque = [0.0, 0.0, 0.0]
                 torque[0 if axis == "x" else 1] = sign * magnitude
@@ -51,7 +51,7 @@ def main() -> int:
             results.append((side, label, force, torque, result))
 
     print("=== 17-DOF single-support disturbance recovery sweep ===")
-    print(f"cases: {len(results)}; pulse: 0.05 s at t=0.35 s; hold: 1.5 s")
+    print(f"cases: {len(results)}; pulse: 0.05 s at t=0.35 s; hold: 1.5 s; force sweep: 15-60 N; torque sweep: 3-12 Nm")
     print("side type force[N] torque[Nm] pass steps stance/swing minMargin finalTilt peakTilt footSlip sat")
     for side, label, force, torque, result in results:
         print(
