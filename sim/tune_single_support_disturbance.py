@@ -8,7 +8,10 @@ from __future__ import annotations
 
 import math
 
-from sim.single_support import simulate_single_support
+try:
+    from .single_support import simulate_single_support
+except ImportError:
+    from single_support import simulate_single_support
 
 
 def main() -> int:
