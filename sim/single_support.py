@@ -252,6 +252,7 @@ def simulate_single_support(
         lateral_shift_m=lateral_shift_m,
         swing_clearance_m=swing_clearance_m,
     )
+    swing_side = "R" if stance_side == "L" else "L"
     qpos_targets = {}
     joints = {}
     for name in JOINTS_17:
