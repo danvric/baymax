@@ -258,8 +258,8 @@ def simulate_single_support(
     disturbance_start_s: float = 0.25,
     disturbance_duration_s: float = 0.05,
     com_pitch_gain_rad_m: float = 0.0,
-    com_roll_gain_rad_m: float = 0.0,
-    com_pitch_rate_gain_rad_s_m: float = 0.0,
+    com_roll_gain_rad_m: float = 2.0,
+    com_pitch_rate_gain_rad_s_m: float = 0.5,
     com_roll_rate_gain_rad_s_m: float = 0.0,
     com_pitch_sign: int = -1,
     com_roll_sign: int = 1,
@@ -536,8 +536,8 @@ def main() -> int:
     parser.add_argument("--push-start", type=float, default=0.25)
     parser.add_argument("--push-duration", type=float, default=0.05)
     parser.add_argument("--com-pitch-gain", type=float, default=0.0)
-    parser.add_argument("--com-roll-gain", type=float, default=0.0)
-    parser.add_argument("--com-pitch-rate-gain", type=float, default=0.0)
+    parser.add_argument("--com-roll-gain", type=float, default=2.0)
+    parser.add_argument("--com-pitch-rate-gain", type=float, default=0.5)
     parser.add_argument("--com-roll-rate-gain", type=float, default=0.0)
     parser.add_argument("--com-pitch-sign", type=int, choices=(-1, 1), default=-1)
     parser.add_argument("--com-roll-sign", type=int, choices=(-1, 1), default=1)
@@ -595,6 +595,8 @@ def main() -> int:
     print(f"settling stance/swing contact steps: {result.settling_stance_contact_steps}/{result.settling_swing_contact_steps}")
     print(f"stance/swing contact steps: {result.stance_contact_steps}/{result.swing_contact_steps}")
     print(f"IK reached (stance position/flat, swing position): {result.stance_ik_position_reached}/{result.stance_ik_flat_sole}/{result.swing_ik_position_reached}")
+    print(f"CoM feedback gains pitch/roll position: {args.com_pitch_gain:.2f}/{args.com_roll_gain:.2f} rad/m")
+    print(f"CoM feedback gains pitch/roll rate: {args.com_pitch_rate_gain:.2f}/{args.com_roll_rate_gain:.2f} rad s/m")
     print(f"final/peak tilt: {math.degrees(result.final_tilt_rad):.3f}/{math.degrees(result.peak_tilt_rad):.3f} deg")
     print(f"disturbance applied steps: {result.disturbance_applied_steps}")
     print(f"peak torque: {result.peak_abs_torque_nm:.2f} Nm; saturation steps: {result.saturation_steps}")
