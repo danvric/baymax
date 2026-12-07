@@ -68,6 +68,7 @@ class SingleSupportResult:
     stance_ik_position_reached: bool
     stance_ik_flat_sole: bool
     swing_ik_position_reached: bool
+    disturbance_applied_steps: int
     final_tilt_rad: float
     peak_tilt_rad: float
     final_stance_foot_bottom_m: float
@@ -252,12 +253,24 @@ def simulate_single_support(
     roll_sign: int = 1,
     gravity_compensation: bool = False,
     settling_duration_s: float = 0.05,
+    disturbance_force_xyz_n: tuple[float, float, float] = (0.0, 0.0, 0.0),
+    disturbance_torque_xyz_nm: tuple[float, float, float] = (0.0, 0.0, 0.0),
+    disturbance_start_s: float = 0.25,
+    disturbance_duration_s: float = 0.05,
 ) -> SingleSupportResult:
     """Run torque-PD hold on a kinematically prepared one-foot stance."""
     if not math.isfinite(duration_s) or duration_s <= 0.0:
         raise ValueError("duration_s must be finite and positive")
     if not math.isfinite(settling_duration_s) or settling_duration_s < 0.0:
         raise ValueError("settling_duration_s must be finite and non-negative")
+    if len(disturbance_force_xyz_n) != 3 or len(disturbance_torque_xyz_nm) != 3:
+        raise ValueError("disturbance force and torque must each have three components")
+    if not all(math.isfinite(float(v)) for v in (*disturbance_force_xyz_n, *disturbance_torque_xyz_nm)):
+        raise ValueError("disturbance force and torque components must be finite")
+    if not math.isfinite(disturbance_start_s) or disturbance_start_s < 0.0:
+        raise ValueError("disturbance_start_s must be finite and non-negative")
+    if not math.isfinite(disturbance_duration_s) or disturbance_duration_s <= 0.0:
+        raise ValueError("disturbance_duration_s must be finite and positive")
     if not math.isfinite(kp_nm_rad) or kp_nm_rad <= 0.0:
         raise ValueError("kp_nm_rad must be finite and positive")
     if not math.isfinite(kd_nm_s_rad) or kd_nm_s_rad < 0.0:
@@ -365,12 +378,24 @@ def simulate_single_support(
     stance_contact_steps = 0
     swing_contact_steps = 0
     min_margin = initial_margin
+    disturbance_applied_steps = 0
     initial_rotation = data.xmat[pelvis_id].reshape(3, 3)
     peak_tilt = math.acos(max(-1.0, min(1.0, float(initial_rotation[2, 2]))))
-    for _ in range(steps):
+    force_active = any(abs(float(v)) > 0.0 for v in disturbance_force_xyz_n)
+    torque_active = any(abs(float(v)) > 0.0 for v in disturbance_torque_xyz_nm)
+    for step_index in range(steps):
         local_peak, local_saturations = apply_controller()
         peak_torque = max(peak_torque, local_peak)
         saturations += local_saturations
+        elapsed_s = (step_index + 1) * dt
+        data.xfrc_applied[pelvis_id, :] = 0.0
+        if (
+            disturbance_start_s <= elapsed_s < disturbance_start_s + disturbance_duration_s
+            and (force_active or torque_active)
+        ):
+            data.xfrc_applied[pelvis_id, :3] = disturbance_force_xyz_n
+            data.xfrc_applied[pelvis_id, 3:] = disturbance_torque_xyz_nm
+            disturbance_applied_steps += 1
         mujoco.mj_step(model, data)
         com = data.subtree_com[1]
         min_margin = min(min_margin, _polygon_margin_xy(com[:2], support_polygon))
@@ -381,6 +406,7 @@ def simulate_single_support(
         tilt = math.acos(max(-1.0, min(1.0, float(rotation[2, 2]))))
         peak_tilt = max(peak_tilt, tilt)
 
+    data.xfrc_applied[pelvis_id, :] = 0.0
     mujoco.mj_forward(model, data)
     swing_side = "R" if stance_side == "L" else "L"
     contacts = _contacted_feet(model, data)
@@ -415,6 +441,7 @@ def simulate_single_support(
         and float(final_root[2]) > 0.68
         and root_drift < 0.04
         and final_tilt < math.radians(5.0)
+        and peak_tilt < math.radians(10.0)
         and saturations == 0
     )
     return SingleSupportResult(
@@ -436,6 +463,7 @@ def simulate_single_support(
         stance_ik_position_reached=pose.stance_ik.position_reached,
         stance_ik_flat_sole=pose.stance_ik.flat_sole,
         swing_ik_position_reached=pose.swing_ik.position_reached,
+        disturbance_applied_steps=disturbance_applied_steps,
         final_tilt_rad=final_tilt,
         peak_tilt_rad=peak_tilt,
         final_stance_foot_bottom_m=stance_bottom,
@@ -464,6 +492,14 @@ def main() -> int:
     parser.add_argument("--roll-sign", type=int, choices=(-1, 1), default=1)
     parser.add_argument("--settle-duration", type=float, default=0.05)
     parser.add_argument("--gravity-compensation", action="store_true")
+    parser.add_argument("--push-x", type=float, default=0.0)
+    parser.add_argument("--push-y", type=float, default=0.0)
+    parser.add_argument("--push-z", type=float, default=0.0)
+    parser.add_argument("--torque-x", type=float, default=0.0)
+    parser.add_argument("--torque-y", type=float, default=0.0)
+    parser.add_argument("--torque-z", type=float, default=0.0)
+    parser.add_argument("--push-start", type=float, default=0.25)
+    parser.add_argument("--push-duration", type=float, default=0.05)
     args = parser.parse_args()
     model = mujoco.MjModel.from_xml_path(
         str(__import__("pathlib").Path(__file__).with_name("baymax_torque_17dof.xml"))
@@ -489,6 +525,10 @@ def main() -> int:
         roll_sign=args.roll_sign,
         gravity_compensation=args.gravity_compensation,
         settling_duration_s=args.settle_duration,
+        disturbance_force_xyz_n=(args.push_x, args.push_y, args.push_z),
+        disturbance_torque_xyz_nm=(args.torque_x, args.torque_y, args.torque_z),
+        disturbance_start_s=args.push_start,
+        disturbance_duration_s=args.push_duration,
     )
     print("=== Single-support feasibility probe (17 DOF, no push) ===")
     print(f"stance side: {result.stance_side}")
@@ -509,6 +549,7 @@ def main() -> int:
     print(f"stance/swing contact steps: {result.stance_contact_steps}/{result.swing_contact_steps}")
     print(f"IK reached (stance position/flat, swing position): {result.stance_ik_position_reached}/{result.stance_ik_flat_sole}/{result.swing_ik_position_reached}")
     print(f"final/peak tilt: {math.degrees(result.final_tilt_rad):.3f}/{math.degrees(result.peak_tilt_rad):.3f} deg")
+    print(f"disturbance applied steps: {result.disturbance_applied_steps}")
     print(f"peak torque: {result.peak_abs_torque_nm:.2f} Nm; saturation steps: {result.saturation_steps}")
     print("result:", "PASS" if result.recovered else "NOT YET STABLE")
     # This is an exploratory diagnostic. A failure is an informative result,
