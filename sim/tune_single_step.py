@@ -27,27 +27,29 @@ def score(result: object) -> float:
 def main() -> int:
     candidates = []
     for side in ("L", "R"):
-        for step_length in (0.05, 0.10):
-            for duration in (0.80, 1.00):
-                for clearance in (0.00, 0.02):
-                    for swing_kp in (900.0, 1200.0, 1500.0):
-                        for swing_kd in (16.0, 24.0):
-                            result = simulate_single_step(
-                                stance_side=side,
-                                step_length_m=step_length,
-                                swing_duration_s=duration,
-                                swing_arc_clearance_m=clearance,
-                                swing_kp_nm_rad=swing_kp,
-                                swing_kd_nm_s_rad=swing_kd,
-                            )
-                            candidates.append((score(result), side, step_length, duration, clearance, swing_kp, swing_kd, result))
+        for lateral_shift in (0.08, 0.10, 0.12):
+            for step_length in (0.05, 0.10):
+                for duration in (0.80, 1.00):
+                    for clearance in (0.00, 0.02):
+                        for swing_kp in (600.0, 800.0):
+                            for swing_kd in (8.0, 12.0):
+                                result = simulate_single_step(
+                                    stance_side=side,
+                                    lateral_shift_m=lateral_shift,
+                                    step_length_m=step_length,
+                                    swing_duration_s=duration,
+                                    swing_arc_clearance_m=clearance,
+                                    swing_kp_nm_rad=swing_kp,
+                                    swing_kd_nm_s_rad=swing_kd,
+                                )
+                                candidates.append((score(result), side, lateral_shift, step_length, duration, clearance, swing_kp, swing_kd, result))
     candidates.sort(key=lambda item: item[0])
     print("=== 17-DOF single-step trajectory parameter sweep ===")
     print(f"candidates: {len(candidates)}")
-    print("score side length[m] duration[s] arc[m] swingKp swingKd complete touchdown premature@phase landErr rootDrift margin tilt trackErr IKfail sat")
-    for value, side, length, duration, clearance, swing_kp, swing_kd, result in candidates[:20]:
+    print("score side shift length[m] duration[s] arc[m] swingKp swingKd complete touchdown premature@phase landErr rootDrift margin tilt trackErr IKfail sat")
+    for value, side, shift, length, duration, clearance, swing_kp, swing_kd, result in candidates[:20]:
         print(
-            f"{value:7.2f} {side:>4s} {length:9.3f} {duration:11.2f} {clearance:6.2f} "
+            f"{value:7.2f} {side:>4s} {shift:5.2f} {length:9.3f} {duration:11.2f} {clearance:6.2f} "
             f"{swing_kp:7.0f} {swing_kd:7.0f} "
             f"{int(result.completed):8d} {int(result.touchdown_detected):9d} "
             f"{str(result.premature_contact_phase):>9s} "
@@ -62,9 +64,9 @@ def main() -> int:
     if passed:
         best = passed[0]
         print(
-            f"best: stance={best[1]}, step={best[2]:.3f} m, "
-            f"duration={best[3]:.2f} s, arc clearance={best[4]:.2f} m, "
-            f"swing Kp={best[5]:.0f}, Kd={best[6]:.0f}"
+            f"best: stance={best[1]}, shift={best[2]:.2f} m, step={best[3]:.3f} m, "
+            f"duration={best[4]:.2f} s, arc clearance={best[5]:.2f} m, "
+            f"swing Kp={best[6]:.0f}, Kd={best[7]:.0f}"
         )
     return 0
 
