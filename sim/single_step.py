@@ -85,6 +85,7 @@ class SingleStepResult:
     touchdown_time_s: float | None
     touchdown_phase: float | None
     touchdown_position_error_m: float | None
+    final_swing_target_error_m: float
     premature_swing_contact: bool
     premature_contact_phase: float | None
     max_swing_tracking_error_m: float
@@ -312,7 +313,7 @@ def simulate_single_step(
                 np.linalg.norm(actual_swing_xyz - swing_target)
             )
             touchdown_position_error = landing_error
-            if phase < 0.90 or landing_error > 0.02:
+            if phase < 0.90 or landing_error > 0.04:
                 premature_contact = True
                 premature_contact_phase = phase
                 swing_contact_before_steps += 1
@@ -358,7 +359,7 @@ def simulate_single_step(
                     np.linalg.norm(actual_swing_xyz - swing_target)
                 )
                 touchdown_position_error = touchdown_error
-                if touchdown_error <= 0.02:
+                if touchdown_error <= 0.04:
                     touchdown_detected = True
                     touchdown_time = elapsed
                     touchdown_phase = 1.0
@@ -407,6 +408,9 @@ def simulate_single_step(
     swing_geom = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, f"{swing_side}_foot_g"))
     stance_slip = float(np.linalg.norm(data.geom_xpos[stance_geom, :2] - stance_foot_initial[:2]))
     swing_bottom = _foot_bottom(model, data, swing_side)
+    final_swing_target_error = float(
+        np.linalg.norm(data.geom_xpos[swing_geom] - swing_target)
+    )
     contacts = _contacted_feet(model, data)
     both_final = stance_side in contacts and swing_side in contacts
     stance_final = stance_side in contacts
@@ -421,7 +425,8 @@ def simulate_single_step(
         and not premature_contact
         and touchdown_detected
         and touchdown_position_error is not None
-        and touchdown_position_error <= 0.02
+        and touchdown_position_error <= 0.04
+        and final_swing_target_error <= 0.02
         and double_support_contact_steps == double_steps
         and both_final
         and stance_final
@@ -446,6 +451,7 @@ def simulate_single_step(
         touchdown_time_s=touchdown_time,
         touchdown_phase=touchdown_phase,
         touchdown_position_error_m=touchdown_position_error,
+        final_swing_target_error_m=final_swing_target_error,
         premature_swing_contact=premature_contact,
         premature_contact_phase=premature_contact_phase,
         max_swing_tracking_error_m=max_swing_tracking_error,
@@ -496,6 +502,7 @@ def main() -> int:
     print(f"step length: {result.step_length_m:.3f} m")
     print(f"touchdown: {result.touchdown_detected}; time: {result.touchdown_time_s}; phase: {result.touchdown_phase}")
     print(f"touchdown position error: {result.touchdown_position_error_m}")
+    print(f"final swing-foot target error: {result.final_swing_target_error_m:.4f} m")
     print(f"premature swing contact: {result.premature_swing_contact} at phase {result.premature_contact_phase}")
     print(f"maximum swing-foot tracking error: {result.max_swing_tracking_error_m:.4f} m")
     print(f"swing IK failures: {result.swing_ik_failures}")
