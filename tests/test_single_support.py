@@ -74,6 +74,8 @@ class SingleSupportPreparationTests(unittest.TestCase):
                     disturbance_force_xyz_n=(force_x, 0.0, 0.0),
                     disturbance_start_s=0.35,
                     disturbance_duration_s=0.05,
+                    com_roll_gain_rad_m=2.0,
+                    com_pitch_rate_gain_rad_s_m=0.5,
                 )
                 self.assertTrue(result.recovered, msg=f"{result}")
                 self.assertEqual(result.disturbance_applied_steps, 10)
@@ -90,6 +92,8 @@ class SingleSupportPreparationTests(unittest.TestCase):
                     disturbance_force_xyz_n=(0.0, -200.0, 0.0),
                     disturbance_start_s=0.35,
                     disturbance_duration_s=0.05,
+                    com_roll_gain_rad_m=2.0,
+                    com_pitch_rate_gain_rad_s_m=0.5,
                 )
                 self.assertTrue(result.recovered, msg=f"{result}")
                 self.assertEqual(result.disturbance_applied_steps, 10)
