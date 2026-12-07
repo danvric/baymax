@@ -1,6 +1,6 @@
 PY ?= python3
 
-.PHONY: help setup setup-lite check check-lipm check-lipm-2d check-neutral check-torque check-balance-diagnostic check-balance-sweep check-actuator-response check-balance-tune check-balance-stress check-com-balance-tune check-pelvis-push check-wrench-response check-footstep-planner check-swing-trajectory check-torque-pd-tune check-leg-ik check-leg-ik-lateral check-leg-ik-17dof check-leg-ik-17dof-lateral check-single-support check-single-support-tune check-single-support-disturbance check-single-support-limits stand stand-baseline test test-controller mesh clean
+.PHONY: help setup setup-lite check check-lipm check-lipm-2d check-neutral check-torque check-balance-diagnostic check-balance-sweep check-actuator-response check-balance-tune check-balance-stress check-com-balance-tune check-pelvis-push check-wrench-response check-footstep-planner check-swing-trajectory check-torque-pd-tune check-leg-ik check-leg-ik-lateral check-leg-ik-17dof check-leg-ik-17dof-lateral check-single-support check-single-support-tune check-single-support-disturbance check-single-support-limits check-single-support-com-tune stand stand-baseline test test-controller mesh clean
 
 help:
 	@echo "make setup          安装完整开发依赖（含网格处理与可视化）"
@@ -29,6 +29,7 @@ help:
 	@echo "make check-single-support-tune 扫描单脚横向转移/抬脚高度/PD增益"
 	@echo "make check-single-support-disturbance 扫描单脚支撑推力/力矩恢复边界"
 	@echo "make check-single-support-limits 精细扫描单脚支撑的横向/前后推力边界"
+	@echo "make check-single-support-com-tune 扫描单脚CoM位置/速度反馈增益"
 	@echo "make check-torque-pd-tune 扫描力矩 PD 中立持角增益"
 	@echo "make stand-baseline 旧位置伺服失败基线（不是站立/扭矩验收）"
 	@echo "make test-controller 跑旧控制基线"
@@ -112,6 +113,9 @@ check-single-support-disturbance:
 
 check-single-support-limits:
 	$(PY) sim/tune_single_support_limits.py
+
+check-single-support-com-tune:
+	$(PY) sim/tune_single_support_com_feedback.py
 
 check-torque-pd-tune:
 	$(PY) sim/tune_torque_pd.py
