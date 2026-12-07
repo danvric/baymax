@@ -59,7 +59,7 @@ def main() -> int:
     candidates.sort(key=lambda item: item[0])
     print("=== 17-DOF single-support parameter sweep (diagnostic only) ===")
     print(f"evaluated candidates: {len(candidates)}")
-    print("score side shift lift attKp grav margin tilt drift rootZ stanceSlip swingZ contacts L/Rsteps sat")
+    print("score side shift lift attKp grav margin tilt drift rootZ stanceSlip swingZ contacts L/Rsteps sat IK")
     for value, side, shift, clearance, kp, gravity_compensation, result in candidates[:15]:
         print(
             f"{value:7.2f} {side:>4s} {shift:7.2f} {clearance:7.2f} {kp:6.0f} "
@@ -68,7 +68,8 @@ def main() -> int:
             f"{result.final_root_xyz_m[2]:7.4f} {result.stance_foot_slip_m:10.4f} "
             f"{result.final_swing_foot_bottom_m:7.4f} "
             f"{int(result.stance_contact)}/{int(result.swing_contact)} "
-            f"{result.stance_contact_steps}/{result.swing_contact_steps} {result.saturation_steps}"
+            f"{result.stance_contact_steps}/{result.swing_contact_steps} {result.saturation_steps} "
+            f"{int(result.stance_ik_position_reached)}/{int(result.stance_ik_flat_sole)}/{int(result.swing_ik_position_reached)}"
         )
     passed = [item for item in candidates if item[-1].recovered]
     print(f"passing candidates: {len(passed)}")
