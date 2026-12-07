@@ -1,0 +1,63 @@
+"""Sweep low-cost one-step swing trajectory parameters on the 17-DOF model."""
+from __future__ import annotations
+
+import math
+
+try:
+    from .single_step import simulate_single_step
+except ImportError:
+    from single_step import simulate_single_step
+
+
+def score(result: object) -> float:
+    return (
+        (0.0 if result.completed else 1000.0)
+        + (300.0 if result.premature_swing_contact else 0.0)
+        + (200.0 if not result.touchdown_detected else 0.0)
+        + max(0.0, -result.minimum_com_support_margin_m) * 5000.0
+        + max(0.0, result.root_drift_m - 0.05) * 1000.0
+        + max(0.0, math.degrees(result.final_tilt_rad) - 5.0) * 10.0
+        + result.swing_ik_failures * 5.0
+        + result.saturation_steps * 10.0
+    )
+
+
+def main() -> int:
+    candidates = []
+    for side in ("L", "R"):
+        for step_length in (0.05, 0.10, 0.15):
+            for duration in (0.50, 0.60, 0.70):
+                for clearance in (0.06, 0.08, 0.10):
+                    result = simulate_single_step(
+                        stance_side=side,
+                        step_length_m=step_length,
+                        swing_duration_s=duration,
+                        swing_arc_clearance_m=clearance,
+                    )
+                    candidates.append((score(result), side, step_length, duration, clearance, result))
+    candidates.sort(key=lambda item: item[0])
+    print("=== 17-DOF single-step trajectory parameter sweep ===")
+    print(f"candidates: {len(candidates)}")
+    print("score side length[m] duration[s] arc[m] complete touchdown premature rootDrift margin tilt IKfail sat")
+    for value, side, length, duration, clearance, result in candidates[:20]:
+        print(
+            f"{value:7.2f} {side:>4s} {length:9.3f} {duration:11.2f} {clearance:6.2f} "
+            f"{int(result.completed):8d} {int(result.touchdown_detected):9d} "
+            f"{int(result.premature_swing_contact):9d} {result.root_drift_m:9.4f} "
+            f"{result.minimum_com_support_margin_m:7.4f} "
+            f"{math.degrees(result.final_tilt_rad):6.2f} "
+            f"{result.swing_ik_failures:6d} {result.saturation_steps}"
+        )
+    passed = [item for item in candidates if item[-1].completed]
+    print(f"passing single-step candidates: {len(passed)}/{len(candidates)}")
+    if passed:
+        best = passed[0]
+        print(
+            f"best: stance={best[1]}, step={best[2]:.3f} m, "
+            f"duration={best[3]:.2f} s, arc clearance={best[4]:.2f} m"
+        )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
