@@ -29,23 +29,22 @@ def main() -> int:
     candidates = []
     for side in ("L", "R"):
         for lateral_shift in (0.17, 0.18):
-            for step_inward in (0.08, 0.10):
-                for step_length in (0.02, 0.03, 0.05):
-                    for initial_clearance in (0.06, 0.08, 0.10):
-                        for double_hold in (0.20, 0.40):
-                            result = simulate_single_step(
-                                stance_side=side,
-                                lateral_shift_m=lateral_shift,
-                                step_inward_m=step_inward,
-                                step_length_m=step_length,
-                                initial_swing_clearance_m=initial_clearance,
-                                swing_duration_s=1.00,
-                                swing_arc_clearance_m=0.0,
-                                double_support_hold_s=double_hold,
-                                swing_kp_nm_rad=600.0,
-                                swing_kd_nm_s_rad=8.0,
-                            )
-                            candidates.append((score(result), side, lateral_shift, step_inward, step_length, initial_clearance, double_hold, result))
+            for step_inward in (0.02, 0.04, 0.06):
+                for step_length in (0.01, 0.02, 0.03):
+                    for initial_clearance in (0.05, 0.06, 0.08):
+                        result = simulate_single_step(
+                            stance_side=side,
+                            lateral_shift_m=lateral_shift,
+                            step_inward_m=step_inward,
+                            step_length_m=step_length,
+                            initial_swing_clearance_m=initial_clearance,
+                            swing_duration_s=1.00,
+                            swing_arc_clearance_m=0.0,
+                            double_support_hold_s=0.40,
+                            swing_kp_nm_rad=600.0,
+                            swing_kd_nm_s_rad=8.0,
+                        )
+                        candidates.append((score(result), side, lateral_shift, step_inward, step_length, initial_clearance, 0.40, result))
     candidates.sort(key=lambda item: item[0])
     print("=== 17-DOF single-step trajectory parameter sweep ===")
     print(f"candidates: {len(candidates)}")
