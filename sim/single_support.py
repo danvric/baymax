@@ -52,6 +52,9 @@ class SingleSupportPose:
 class SingleSupportResult:
     stance_side: str
     duration_s: float
+    settling_duration_s: float
+    settling_stance_contact_steps: int
+    settling_swing_contact_steps: int
     initial_com_xyz_m: tuple[float, float, float]
     final_com_xyz_m: tuple[float, float, float]
     support_bounds_xy_m: tuple[float, float, float, float]
@@ -245,10 +248,13 @@ def simulate_single_support(
     pitch_sign: int = 1,
     roll_sign: int = 1,
     gravity_compensation: bool = True,
+    settling_duration_s: float = 0.05,
 ) -> SingleSupportResult:
     """Run torque-PD hold on a kinematically prepared one-foot stance."""
     if not math.isfinite(duration_s) or duration_s <= 0.0:
         raise ValueError("duration_s must be finite and positive")
+    if not math.isfinite(settling_duration_s) or settling_duration_s < 0.0:
+        raise ValueError("settling_duration_s must be finite and non-negative")
     if not math.isfinite(kp_nm_rad) or kp_nm_rad <= 0.0:
         raise ValueError("kp_nm_rad must be finite and positive")
     if not math.isfinite(kd_nm_s_rad) or kd_nm_s_rad < 0.0:
@@ -279,32 +285,23 @@ def simulate_single_support(
         qpos_targets[name] = float(data.qpos[qadr])
         joints[name] = (qadr, dadr, actuator)
 
-    mujoco.mj_forward(model, data)
     root_joint = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, "root"))
     root_qadr = int(model.jnt_qposadr[root_joint])
     root_dadr = int(model.jnt_dofadr[root_joint])
     pelvis_id = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "pelvis"))
-    initial_root = data.qpos[root_qadr : root_qadr + 3].copy()
-    initial_com = data.subtree_com[1].copy()
-    support_bounds = pose.support_bounds_xy_m
-    support_polygon = np.asarray(pose.support_polygon_xy_m, dtype=float)
-    stance_foot_initial = data.geom_xpos[_geom_id(model, f"{stance_side}_foot_g")].copy()
     dt = float(model.opt.timestep)
     steps = max(1, math.ceil(duration_s / dt))
-    peak_tilt = 0.0
-    peak_torque = 0.0
-    saturations = 0
-    stance_contact_steps = 0
-    swing_contact_steps = 0
-    min_margin = pose.com_minimum_margin_m
+    settle_steps = max(0, math.ceil(settling_duration_s / dt))
 
-    for _ in range(steps):
+    def apply_controller() -> tuple[float, int]:
         mujoco.mj_forward(model, data)
         quaternion = data.qpos[root_qadr + 3 : root_qadr + 7]
         pitch_x, roll_y = _tilt_x_y(quaternion)
         angular_rate = data.qvel[root_dadr + 3 : root_dadr + 6]
         pitch_rate_x = float(angular_rate[0])
         roll_rate_y = float(angular_rate[1])
+        local_peak = 0.0
+        local_saturations = 0
         for name, (qadr, dadr, actuator) in joints.items():
             angle = float(data.qpos[qadr])
             velocity = float(data.qvel[dadr])
@@ -330,11 +327,44 @@ def simulate_single_support(
                 lower, upper = model.actuator_ctrlrange[actuator]
                 clipped = min(float(upper), max(float(lower), torque))
                 if not math.isclose(clipped, torque, rel_tol=0.0, abs_tol=1e-10):
-                    saturations += 1
+                    local_saturations += 1
                 torque = clipped
-            peak_torque = max(peak_torque, abs(torque))
+            local_peak = max(local_peak, abs(torque))
             data.ctrl[actuator] = torque
+        return local_peak, local_saturations
 
+    settling_stance_contacts = 0
+    settling_swing_contacts = 0
+    peak_torque = 0.0
+    saturations = 0
+    for _ in range(settle_steps):
+        local_peak, local_saturations = apply_controller()
+        peak_torque = max(peak_torque, local_peak)
+        saturations += local_saturations
+        mujoco.mj_step(model, data)
+        contacts_now = _contacted_feet(model, data)
+        settling_stance_contacts += int(stance_side in contacts_now)
+        settling_swing_contacts += int(swing_side in contacts_now)
+
+    mujoco.mj_forward(model, data)
+    settling_contacts = _contacted_feet(model, data)
+    settling_stance_contact = stance_side in settling_contacts
+    settling_swing_contact = swing_side in settling_contacts
+    initial_root = data.qpos[root_qadr : root_qadr + 3].copy()
+    initial_com = data.subtree_com[1].copy()
+    support_polygon = _foot_corners_xy(model, data, stance_side)
+    support_bounds = (
+        float(np.min(support_polygon[:, 0])), float(np.max(support_polygon[:, 0])),
+        float(np.min(support_polygon[:, 1])), float(np.max(support_polygon[:, 1])),
+    )
+    initial_margin = _polygon_margin_xy(initial_com[:2], support_polygon)
+    stance_foot_initial = data.geom_xpos[_geom_id(model, f"{stance_side}_foot_g")].copy()
+    peak_tilt = 0.0
+    minimum_margin = initial_margin
+    for _ in range(steps):
+        local_peak, local_saturations = apply_controller()
+        peak_torque = max(peak_torque, local_peak)
+        saturations += local_saturations
         mujoco.mj_step(model, data)
         com = data.subtree_com[1]
         min_margin = min(min_margin, _polygon_margin_xy(com[:2], support_polygon))
@@ -362,8 +392,10 @@ def simulate_single_support(
     minimum_margin_final = _polygon_margin_xy(final_com[:2], support_polygon)
     min_margin = min(min_margin, minimum_margin_final)
     recovered = (
-        pose.com_inside_support
-        and pose.stance_ik.position_reached
+        pose.stance_ik.position_reached
+        and initial_margin >= 0.0
+        and (settle_steps == 0 or settling_stance_contact)
+        and not settling_swing_contact
         and pose.stance_ik.flat_sole
         and pose.swing_ik.position_reached
         and swing_bottom > 0.005
@@ -381,6 +413,9 @@ def simulate_single_support(
     return SingleSupportResult(
         stance_side=stance_side,
         duration_s=steps * dt,
+        settling_duration_s=settle_steps * dt,
+        settling_stance_contact_steps=settling_stance_contacts,
+        settling_swing_contact_steps=settling_swing_contacts,
         initial_com_xyz_m=tuple(float(v) for v in initial_com),
         final_com_xyz_m=tuple(float(v) for v in final_com),
         support_bounds_xy_m=support_bounds,
@@ -457,6 +492,8 @@ def main() -> int:
     print(f"stance/swing contact: {result.stance_contact}/{result.swing_contact}")
     print(f"root drift: {result.root_drift_m:.4f} m")
     print(f"stance-foot slip: {result.stance_foot_slip_m:.4f} m")
+    print(f"settling duration: {result.settling_duration_s:.3f} s")
+    print(f"settling stance/swing contact steps: {result.settling_stance_contact_steps}/{result.settling_swing_contact_steps}")
     print(f"stance/swing contact steps: {result.stance_contact_steps}/{result.swing_contact_steps}")
     print(f"final/peak tilt: {math.degrees(result.final_tilt_rad):.3f}/{math.degrees(result.peak_tilt_rad):.3f} deg")
     print(f"peak torque: {result.peak_abs_torque_nm:.2f} Nm; saturation steps: {result.saturation_steps}")
