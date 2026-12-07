@@ -96,5 +96,8 @@ jobs:
       - name: Sweep 17-DOF single-support transfer and hold parameters
         run: make check-single-support-tune
 
+      - name: Probe 17-DOF single-support disturbance recovery
+        run: make check-single-support-disturbance
+
       - name: Reproduce legacy position-servo baseline (expected to fail)
         run: make stand-baseline
