@@ -257,6 +257,12 @@ def simulate_single_support(
     disturbance_torque_xyz_nm: tuple[float, float, float] = (0.0, 0.0, 0.0),
     disturbance_start_s: float = 0.25,
     disturbance_duration_s: float = 0.05,
+    com_pitch_gain_rad_m: float = 0.0,
+    com_roll_gain_rad_m: float = 0.0,
+    com_pitch_rate_gain_rad_s_m: float = 0.0,
+    com_roll_rate_gain_rad_s_m: float = 0.0,
+    com_pitch_sign: int = -1,
+    com_roll_sign: int = 1,
 ) -> SingleSupportResult:
     """Run torque-PD hold on a kinematically prepared one-foot stance."""
     if not math.isfinite(duration_s) or duration_s <= 0.0:
@@ -271,6 +277,14 @@ def simulate_single_support(
         raise ValueError("disturbance_start_s must be finite and non-negative")
     if not math.isfinite(disturbance_duration_s) or disturbance_duration_s <= 0.0:
         raise ValueError("disturbance_duration_s must be finite and positive")
+    com_gains = (
+        com_pitch_gain_rad_m, com_roll_gain_rad_m,
+        com_pitch_rate_gain_rad_s_m, com_roll_rate_gain_rad_s_m,
+    )
+    if not all(math.isfinite(value) and value >= 0.0 for value in com_gains):
+        raise ValueError("CoM feedback gains must be finite and non-negative")
+    if com_pitch_sign not in (-1, 1) or com_roll_sign not in (-1, 1):
+        raise ValueError("CoM feedback signs must be either -1 or +1")
     if not math.isfinite(kp_nm_rad) or kp_nm_rad <= 0.0:
         raise ValueError("kp_nm_rad must be finite and positive")
     if not math.isfinite(kd_nm_s_rad) or kd_nm_s_rad < 0.0:
@@ -307,12 +321,19 @@ def simulate_single_support(
     pelvis_id = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "pelvis"))
     dt = float(model.opt.timestep)
     steps = max(1, math.ceil(duration_s / dt))
+    com_reference_xy = np.asarray(pose.com_xyz_m[:2], dtype=float)
     settle_steps = max(0, math.ceil(settling_duration_s / dt))
 
     def apply_controller() -> tuple[float, int]:
         mujoco.mj_forward(model, data)
         quaternion = data.qpos[root_qadr + 3 : root_qadr + 7]
         pitch_x, roll_y = _tilt_x_y(quaternion)
+        mujoco.mj_subtreeVel(model, data)
+        com_xy = data.subtree_com[1, :2]
+        com_velocity = data.subtree_linvel[1]
+        com_dx = float(com_xy[0] - com_reference_xy[0])
+        com_dy = float(com_xy[1] - com_reference_xy[1])
+        com_vx, com_vy = float(com_velocity[0]), float(com_velocity[1])
         angular_rate = data.qvel[root_dadr + 3 : root_dadr + 6]
         pitch_rate_x = float(angular_rate[0])
         roll_rate_y = float(angular_rate[1])
@@ -322,14 +343,26 @@ def simulate_single_support(
             angle = float(data.qpos[qadr])
             velocity = float(data.qvel[dadr])
             if name in ("L_hip_pitch", "R_hip_pitch") and attitude_kp_nm_rad > 0.0:
-                desired = qpos_targets[name] + pitch_sign * pitch_x
+                desired = (
+                    qpos_targets[name] + pitch_sign * pitch_x
+                    + com_pitch_sign * (
+                        com_pitch_gain_rad_m * com_dy
+                        + com_pitch_rate_gain_rad_s_m * com_vy
+                    )
+                )
                 desired_rate = pitch_sign * pitch_rate_x
                 torque = (
                     attitude_kp_nm_rad * (desired - angle)
                     + attitude_kd_nm_s_rad * (desired_rate - velocity)
                 )
             elif name in ("L_hip_roll", "R_hip_roll") and attitude_kp_nm_rad > 0.0:
-                desired = qpos_targets[name] + roll_sign * roll_y
+                desired = (
+                    qpos_targets[name] + roll_sign * roll_y
+                    + com_roll_sign * (
+                        com_roll_gain_rad_m * com_dx
+                        + com_roll_rate_gain_rad_s_m * com_vx
+                    )
+                )
                 desired_rate = roll_sign * roll_rate_y
                 torque = (
                     attitude_kp_nm_rad * (desired - angle)
@@ -365,6 +398,7 @@ def simulate_single_support(
     mujoco.mj_forward(model, data)
     settling_contacts = _contacted_feet(model, data)
     settling_stance_contact = stance_side in settling_contacts
+    com_reference_xy = data.subtree_com[1, :2].copy()
     settling_swing_contact = swing_side in settling_contacts
     initial_root = data.qpos[root_qadr : root_qadr + 3].copy()
     initial_com = data.subtree_com[1].copy()
@@ -501,6 +535,12 @@ def main() -> int:
     parser.add_argument("--torque-z", type=float, default=0.0)
     parser.add_argument("--push-start", type=float, default=0.25)
     parser.add_argument("--push-duration", type=float, default=0.05)
+    parser.add_argument("--com-pitch-gain", type=float, default=0.0)
+    parser.add_argument("--com-roll-gain", type=float, default=0.0)
+    parser.add_argument("--com-pitch-rate-gain", type=float, default=0.0)
+    parser.add_argument("--com-roll-rate-gain", type=float, default=0.0)
+    parser.add_argument("--com-pitch-sign", type=int, choices=(-1, 1), default=-1)
+    parser.add_argument("--com-roll-sign", type=int, choices=(-1, 1), default=1)
     args = parser.parse_args()
     model = mujoco.MjModel.from_xml_path(
         str(__import__("pathlib").Path(__file__).with_name("baymax_torque_17dof.xml"))
@@ -530,6 +570,12 @@ def main() -> int:
         disturbance_torque_xyz_nm=(args.torque_x, args.torque_y, args.torque_z),
         disturbance_start_s=args.push_start,
         disturbance_duration_s=args.push_duration,
+        com_pitch_gain_rad_m=args.com_pitch_gain,
+        com_roll_gain_rad_m=args.com_roll_gain,
+        com_pitch_rate_gain_rad_s_m=args.com_pitch_rate_gain,
+        com_roll_rate_gain_rad_s_m=args.com_roll_rate_gain,
+        com_pitch_sign=args.com_pitch_sign,
+        com_roll_sign=args.com_roll_sign,
     )
     print("=== Single-support feasibility probe (17 DOF, no push) ===")
     print(f"stance side: {result.stance_side}")
