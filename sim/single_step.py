@@ -89,6 +89,7 @@ class SingleStepResult:
     premature_swing_contact: bool
     premature_contact_phase: float | None
     max_swing_tracking_error_m: float
+    stance_ik_failures: int
     swing_ik_failures: int
     stance_contact_steps: int
     swing_contact_before_touchdown_steps: int
@@ -185,6 +186,7 @@ def simulate_single_step(
     ))
     qpos_targets: dict[str, float] = {}
     swing_qvel_targets: dict[str, float] = {name: 0.0 for name in JOINTS_17}
+    stance_qvel_targets: dict[str, float] = {name: 0.0 for name in JOINTS_17}
     joints: dict[str, tuple[int, int, int]] = {}
     for name in JOINTS_17:
         qadr, dadr, actuator = _joint_addresses(model, name)
@@ -201,6 +203,32 @@ def simulate_single_step(
     double_steps = max(1, math.ceil(double_support_hold_s / dt))
     settle_steps = max(1, math.ceil(settling_duration_s / dt))
     ik_data = mujoco.MjData(model)
+
+    def update_stance_ik(target_xyz: tuple[float, float, float]) -> bool:
+        ik_data.qpos[:] = data.qpos
+        ik_data.qvel[:] = data.qvel
+        # Continue from the previous stance-leg IK target to preserve continuity.
+        for joint_name in JOINTS_17:
+            if joint_name.startswith(f"{stance_side}_"):
+                ik_data.qpos[joints[joint_name][0]] = qpos_targets[joint_name]
+        mujoco.mj_forward(model, ik_data)
+        result = solve_leg_ik(
+            model,
+            ik_data,
+            side=stance_side,
+            target_xyz_m=target_xyz,
+            max_iterations=150,
+            damping=1e-3,
+            max_joint_step_rad=0.12,
+        )
+        for name, angle in result.joint_angles_rad:
+            target_velocity = (angle - qpos_targets[name]) / dt
+            stance_qvel_targets[name] = min(
+                swing_target_velocity_limit_rad_s,
+                max(-swing_target_velocity_limit_rad_s, target_velocity),
+            )
+            qpos_targets[name] = angle
+        return result.position_reached and result.flat_sole
 
     def update_swing_ik(target_xyz: tuple[float, float, float]) -> bool:
         ik_data.qpos[:] = data.qpos
@@ -243,10 +271,12 @@ def simulate_single_step(
             velocity = float(data.qvel[dadr])
             if name == f"{stance_side}_hip_pitch" and attitude_kp_nm_rad > 0.0:
                 desired = qpos_targets[name] + pitch_x
-                torque = attitude_kp_nm_rad * (desired - angle) + attitude_kd_nm_s_rad * (pitch_rate_x - velocity)
+                desired_rate = stance_qvel_targets[name] + pitch_rate_x
+                torque = attitude_kp_nm_rad * (desired - angle) + attitude_kd_nm_s_rad * (desired_rate - velocity)
             elif name == f"{stance_side}_hip_roll" and attitude_kp_nm_rad > 0.0:
                 desired = qpos_targets[name] + roll_y
-                torque = attitude_kp_nm_rad * (desired - angle) + attitude_kd_nm_s_rad * (roll_rate_y - velocity)
+                desired_rate = stance_qvel_targets[name] + roll_rate_y
+                torque = attitude_kp_nm_rad * (desired - angle) + attitude_kd_nm_s_rad * (desired_rate - velocity)
             elif name.startswith(f"{swing_side}_"):
                 torque = (
                     swing_kp_nm_rad * (qpos_targets[name] - angle)
@@ -254,6 +284,11 @@ def simulate_single_step(
                 )
                 if swing_gravity_compensation:
                     torque += float(data.qfrc_bias[dadr])
+            elif name.startswith(f"{stance_side}_"):
+                torque = (
+                    kp_nm_rad * (qpos_targets[name] - angle)
+                    + kd_nm_s_rad * (stance_qvel_targets[name] - velocity)
+                )
             else:
                 torque = kp_nm_rad * (qpos_targets[name] - angle) - kd_nm_s_rad * velocity
             if bool(model.actuator_ctrllimited[actuator]):
@@ -281,11 +316,12 @@ def simulate_single_step(
 
     mujoco.mj_forward(model, data)
     initial_root = data.qpos[root_qadr : root_qadr + 3].copy()
-    stance_foot_initial = data.geom_xpos[
-        int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, f"{stance_side}_foot_g"))
-    ].copy()
+    stance_geom = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, f"{stance_side}_foot_g"))
+    stance_foot_initial = data.geom_xpos[stance_geom].copy()
+    stance_target_xyz = tuple(float(v) for v in stance_foot_initial)
     support_polygon = _foot_corners_xy(model, data, stance_side)
     minimum_margin = _polygon_margin_xy(data.subtree_com[1, :2], support_polygon)
+    stance_ik_failures = 0
     stance_contact_steps = 0
     single_support_steps = 0
     swing_contact_before_steps = 0
@@ -312,6 +348,8 @@ def simulate_single_step(
             swing_steps * dt,
             swing_arc_clearance_m,
         )
+        stance_ok = update_stance_ik(stance_target_xyz)
+        stance_ik_failures += int(not stance_ok)
         ik_ok = update_swing_ik(swing_xyz)
         swing_ik_failures += int(not ik_ok)
         peak, saturated = apply_controller()
@@ -359,6 +397,8 @@ def simulate_single_step(
     if not touchdown_detected and not premature_contact:
         for _ in range(wait_steps):
             landing_xyz = tuple(float(v) for v in swing_target)
+            stance_ok = update_stance_ik(stance_target_xyz)
+            stance_ik_failures += int(not stance_ok)
             ik_ok = update_swing_ik(landing_xyz)
             swing_ik_failures += int(not ik_ok)
             peak, saturated = apply_controller()
@@ -402,6 +442,8 @@ def simulate_single_step(
     # DOUBLE SUPPORT: hold the landed foot and verify both contacts persist.
     if touchdown_detected:
         for _ in range(double_steps):
+            stance_ok = update_stance_ik(stance_target_xyz)
+            stance_ik_failures += int(not stance_ok)
             ik_ok = update_swing_ik(tuple(float(v) for v in swing_target))
             swing_ik_failures += int(not ik_ok)
             peak, saturated = apply_controller()
@@ -450,6 +492,7 @@ def simulate_single_step(
         and double_support_contact_steps == double_steps
         and both_final
         and stance_final
+        and stance_ik_failures == 0
         and swing_ik_failures == 0
         and minimum_margin >= 0.0
         and stance_slip < 0.01
@@ -475,6 +518,7 @@ def simulate_single_step(
         premature_swing_contact=premature_contact,
         premature_contact_phase=premature_contact_phase,
         max_swing_tracking_error_m=max_swing_tracking_error,
+        stance_ik_failures=stance_ik_failures,
         swing_ik_failures=swing_ik_failures,
         stance_contact_steps=stance_contact_steps,
         swing_contact_before_touchdown_steps=swing_contact_before_steps,
@@ -529,7 +573,7 @@ def main() -> int:
     print(f"final swing-foot target error: {result.final_swing_target_error_m:.4f} m")
     print(f"premature swing contact: {result.premature_swing_contact} at phase {result.premature_contact_phase}")
     print(f"maximum swing-foot tracking error: {result.max_swing_tracking_error_m:.4f} m")
-    print(f"swing IK failures: {result.swing_ik_failures}")
+    print(f"stance/swing IK failures: {result.stance_ik_failures}/{result.swing_ik_failures}")
     print(f"stance contact steps during swing/wait: {result.stance_contact_steps}")
     print(f"double-support contact steps: {result.double_support_contact_steps}/{result.double_support_hold_steps}")
     print(f"minimum CoM margin before touchdown: {result.minimum_com_support_margin_m:.4f} m")
