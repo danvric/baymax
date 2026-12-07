@@ -437,6 +437,7 @@ def simulate_single_support(
         and stance_contact_steps == steps
         and swing_contact_steps == 0
         and stance_foot_slip < 0.01
+        and min_margin >= 0.0
         and minimum_margin_final >= 0.0
         and float(final_root[2]) > 0.68
         and root_drift < 0.04
