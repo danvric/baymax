@@ -359,8 +359,11 @@ def simulate_single_support(
     )
     initial_margin = _polygon_margin_xy(initial_com[:2], support_polygon)
     stance_foot_initial = data.geom_xpos[_geom_id(model, f"{stance_side}_foot_g")].copy()
-    peak_tilt = 0.0
-    minimum_margin = initial_margin
+    stance_contact_steps = 0
+    swing_contact_steps = 0
+    min_margin = initial_margin
+    initial_rotation = data.xmat[pelvis_id].reshape(3, 3)
+    peak_tilt = math.acos(max(-1.0, min(1.0, float(initial_rotation[2, 2]))))
     for _ in range(steps):
         local_peak, local_saturations = apply_controller()
         peak_torque = max(peak_torque, local_peak)
@@ -396,6 +399,7 @@ def simulate_single_support(
         and initial_margin >= 0.0
         and (settle_steps == 0 or settling_stance_contact)
         and not settling_swing_contact
+        and settling_swing_contacts == 0
         and pose.stance_ik.flat_sole
         and pose.swing_ik.position_reached
         and swing_bottom > 0.005
