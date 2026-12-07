@@ -232,6 +232,10 @@ def simulate_single_support(
     duration_s: float = 1.0,
     kp_nm_rad: float = 600.0,
     kd_nm_s_rad: float = 8.0,
+    attitude_kp_nm_rad: float = 400.0,
+    attitude_kd_nm_s_rad: float = 24.0,
+    pitch_sign: int = 1,
+    roll_sign: int = 1,
 ) -> SingleSupportResult:
     """Run torque-PD hold on a kinematically prepared one-foot stance."""
     if not math.isfinite(duration_s) or duration_s <= 0.0:
@@ -240,6 +244,12 @@ def simulate_single_support(
         raise ValueError("kp_nm_rad must be finite and positive")
     if not math.isfinite(kd_nm_s_rad) or kd_nm_s_rad < 0.0:
         raise ValueError("kd_nm_s_rad must be finite and non-negative")
+    if not math.isfinite(attitude_kp_nm_rad) or attitude_kp_nm_rad < 0.0:
+        raise ValueError("attitude_kp_nm_rad must be finite and non-negative")
+    if not math.isfinite(attitude_kd_nm_s_rad) or attitude_kd_nm_s_rad < 0.0:
+        raise ValueError("attitude_kd_nm_s_rad must be finite and non-negative")
+    if pitch_sign not in (-1, 1) or roll_sign not in (-1, 1):
+        raise ValueError("pitch_sign and roll_sign must be either -1 or +1")
 
     from pathlib import Path
     model_path = Path(__file__).with_name("baymax_torque_17dof.xml")
@@ -263,6 +273,7 @@ def simulate_single_support(
     mujoco.mj_forward(model, data)
     root_joint = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, "root"))
     root_qadr = int(model.jnt_qposadr[root_joint])
+    root_dadr = int(model.jnt_dofadr[root_joint])
     pelvis_id = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "pelvis"))
     initial_root = data.qpos[root_qadr : root_qadr + 3].copy()
     initial_com = data.subtree_com[1].copy()
@@ -279,9 +290,30 @@ def simulate_single_support(
     min_margin = pose.com_minimum_margin_m
 
     for _ in range(steps):
+        quaternion = data.qpos[root_qadr + 3 : root_qadr + 7]
+        pitch_x, roll_y = _tilt_x_y(quaternion)
+        angular_rate = data.qvel[root_dadr + 3 : root_dadr + 6]
+        pitch_rate_x = float(angular_rate[0])
+        roll_rate_y = float(angular_rate[1])
         for name, (qadr, dadr, actuator) in joints.items():
-            error = qpos_targets[name] - float(data.qpos[qadr])
-            torque = kp_nm_rad * error - kd_nm_s_rad * float(data.qvel[dadr])
+            angle = float(data.qpos[qadr])
+            velocity = float(data.qvel[dadr])
+            if name in ("L_hip_pitch", "R_hip_pitch") and attitude_kp_nm_rad > 0.0:
+                desired = qpos_targets[name] + pitch_sign * pitch_x
+                desired_rate = pitch_sign * pitch_rate_x
+                torque = (
+                    attitude_kp_nm_rad * (desired - angle)
+                    + attitude_kd_nm_s_rad * (desired_rate - velocity)
+                )
+            elif name in ("L_hip_roll", "R_hip_roll") and attitude_kp_nm_rad > 0.0:
+                desired = qpos_targets[name] + roll_sign * roll_y
+                desired_rate = roll_sign * roll_rate_y
+                torque = (
+                    attitude_kp_nm_rad * (desired - angle)
+                    + attitude_kd_nm_s_rad * (desired_rate - velocity)
+                )
+            else:
+                torque = kp_nm_rad * (qpos_targets[name] - angle) - kd_nm_s_rad * velocity
             if bool(model.actuator_ctrllimited[actuator]):
                 lower, upper = model.actuator_ctrlrange[actuator]
                 clipped = min(float(upper), max(float(lower), torque))
@@ -369,6 +401,10 @@ def main() -> int:
     parser.add_argument("--duration", type=float, default=1.0)
     parser.add_argument("--kp", type=float, default=600.0)
     parser.add_argument("--kd", type=float, default=8.0)
+    parser.add_argument("--attitude-kp", type=float, default=400.0)
+    parser.add_argument("--attitude-kd", type=float, default=24.0)
+    parser.add_argument("--pitch-sign", type=int, choices=(-1, 1), default=1)
+    parser.add_argument("--roll-sign", type=int, choices=(-1, 1), default=1)
     args = parser.parse_args()
     model = mujoco.MjModel.from_xml_path(
         str(__import__("pathlib").Path(__file__).with_name("baymax_torque_17dof.xml"))
@@ -388,6 +424,10 @@ def main() -> int:
         duration_s=args.duration,
         kp_nm_rad=args.kp,
         kd_nm_s_rad=args.kd,
+        attitude_kp_nm_rad=args.attitude_kp,
+        attitude_kd_nm_s_rad=args.attitude_kd,
+        pitch_sign=args.pitch_sign,
+        roll_sign=args.roll_sign,
     )
     print("=== Single-support feasibility probe (17 DOF, no push) ===")
     print(f"stance side: {result.stance_side}")
