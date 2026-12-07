@@ -90,7 +90,7 @@ baymax-replica/
 **已做到（本地可验证）**
 
 - 主基线 MuJoCo 15 DOF 模型，整机 34.2 kg；默认零位形 CoM z≈0.677 m，弯膝 neutral_stand 位形 CoM z≈0.6601 m；另有独立 17 DOF ankle-roll 实验模型（不替代主基线）
-- 关节载荷：当前没有可采信的静态平衡或步态峰值数据；旧版位置伺服基线会倒地，末态力矩不能用于选型
+- 关节载荷：当前没有可采信的静态平衡或步态峰值数据；短时单脚支撑仿真中的指令力矩不等于电机额定/峰值选型数据；旧版位置伺服基线末态力矩不能用于选型
 - 支撑域（修正后脚底几何）：双脚凸包左右宽 0.70 m、前后深 0.40 m；静态 CoM 裕度 左/右约 0.35 m、前向 0.26 m、**后向 0.14 m（最紧）**
 - 关节行程校核覆盖直立/下垂/慢步迈步
 - 两套执行器口径：`baymax.xml`（position 伺服）与 `baymax_torque.xml`（motor 力矩，髋/膝 ±180 Nm）
@@ -100,7 +100,7 @@ baymax-replica/
 
 | 缺口 | 当前边界 | 下一步 |
 |---|---|---|
-| 完整双足平衡与步态 | 髋姿态力矩小扰动恢复、CoM简化外力测试与单腿IK运动学已有回归；15/17 DOF横向落脚已量化对照；尚无单脚支撑动力学、触地切换与连续步态 | 下一步在17 DOF实验模型上做单脚支撑动力学和CoM/ZMP闭环，再判断是否升级主设计（A1） |
+| 完整双足平衡与步态 | 17 DOF实验模型已通过左右各1秒无扰动单脚持姿，并通过指定短时pelvis推力恢复；15 DOF主基线尚未通过单脚支撑，触地切换与连续步态未实现 | 完善多方向CoM/姿态反馈，再做触地状态机、单次换脚和15 DOF独立验证（A1） |
 | 外皮气压-刚度实物标定 | 需要膜材试样与按压台架 | 材料小样 + 简单测试条件（C1） |
 | 软体大变形 FEM | 未搭工具链 | FEM 环境与算力 |
 | 外形网格水密与精修 | 当前网格非水密、尚未曲面精修 | 三视图/3D 模型，或图形环境（B1） |
@@ -117,7 +117,11 @@ make check-lipm-2d # 运行基于脚底几何的 2D LIPM
 make check-neutral # 运行 MuJoCo 零扰动中立位接触检查
 make check-torque # 运行 torque PD 中立持角
 make check-balance-diagnostic # 运行第一版姿态扰动恢复原型
-make check-com-balance-tune # 扫描 CoM 位置/速度反馈增益
+make check-com-balance-tune # 扫描双脚 CoM 位置/速度反馈增益
+make check-single-support # 运行17 DOF单脚支撑无扰动基线
+make check-single-support-disturbance # 扫描单脚支撑推力/力矩恢复
+make check-single-support-limits # 精细扫描单脚支撑失稳边界
+make check-single-support-com-tune # 扫描可选单脚CoM反馈增益
 make check-wrench-response # 检查 MuJoCo 外力/力矩分量方向
 make stand-baseline # 旧位置伺服失败基线（已知会倒地，不是站立验收）
 ```
