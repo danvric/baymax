@@ -73,6 +73,9 @@ python sim\leg_ik.py --lateral -0.03
 python sim\leg_ik.py --model 17dof --lateral -0.03
 python sim\single_support.py
 python sim\tune_single_support.py
+python sim\tune_single_support_disturbance.py
+python sim\tune_single_support_limits.py
+python sim\tune_single_support_com_feedback.py
 python sim\com_balance.py --force-location pelvis --force-y 2.5
 ```
 
@@ -86,10 +89,13 @@ python sim\com_balance.py --force-location pelvis --force-y 2.5
 7. 力矩姿态恢复：给 pelvis 施加 X/Y 小幅短时力矩扰动，测试髋 pitch/roll 姿态跟踪是否恢复；这不是 CoM/ZMP 全身控制或步态测试。
 8. CoM/本体外力：分别在整机CoM点和pelvis刚体施加短时水平力；后者额外引入力矩，更接近推本体，但不是躯干外壳表面的精确施力。
 9. 腿部IK对照：15 DOF执行 `python sim\leg_ik.py --lateral -0.03`；17 DOF实验变体执行 `python sim\leg_ik.py --model 17dof --lateral -0.03`。两者只比较单腿运动学与脚底平面，不模拟动态支撑。
-10. 17 DOF单脚支撑：先做0.05秒接触预稳定，再测左右脚各1秒无扰动单脚持姿；默认参数来自CI参数扫描中通过的组合。这不是受扰恢复或步态验收。
-11. 单脚参数扫描：在预设的小范围内比较横向转移、摆动脚高度和髋姿态反馈增益；仅用于诊断，不会自动修改模型参数。
+10. 17 DOF单脚支撑：先做0.05秒接触预稳定，再测左右脚各1秒无扰动单脚持姿；默认参数来自CI参数扫描中通过的组合。
+11. 单脚姿态参数扫描：比较横向转移、摆动脚高度和髋姿态反馈增益。
+12. 单脚扰动扫描：对pelvis施加短时力/力矩，测量当前控制器在不同方向的恢复边界。
+13. 单脚边界扫描：精细检查不利横向与向后推力的失稳区间。
+14. 单脚CoM反馈扫描：比较CoM位置/速度反馈增益；扫描结果仅作为可选控制配置，不自动修改默认参数。
 
-两个 LIPM 脚本都只是解析数学模型，不包含关节动力学、完整三维接触、躯干动力学或执行器限幅。二维脚本使用 XML 碰撞盒的平面投影。中立位接触检查会运行真实 MuJoCo 碰撞/动力学，但只验证零扰动的短时双脚支撑。力矩姿态恢复脚本只在当前简化模型和指定扰动下验证髋姿态反馈，不含 CoM/ZMP 或 WBC/MPC。17 DOF单脚支撑脚本已通过无扰动1秒持姿回归，但不含受扰恢复、触地切换或连续步态。
+两个 LIPM 脚本都只是解析数学模型，不包含关节动力学、完整三维接触、躯干动力学或执行器限幅。二维脚本使用 XML 碰撞盒的平面投影。中立位接触检查会运行真实 MuJoCo 碰撞/动力学，但只验证零扰动的短时双脚支撑。力矩姿态恢复脚本只在当前简化模型和指定扰动下验证髋姿态反馈，不含 CoM/ZMP 或 WBC/MPC。17 DOF单脚支撑脚本已通过无扰动1秒持姿回归，并有指定短脉冲恢复测试；受扰能力仅适用于记录的模型、方向、增益和时间窗，不含触地切换或连续步态。
 
 ## 4. 旧版站立脚本的解释
 
