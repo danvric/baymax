@@ -291,9 +291,9 @@ def simulate_single_support(
     min_margin = min(min_margin, minimum_margin_final)
     recovered = (
         pose.com_inside_support
-        and stance_ik.position_reached
-        and stance_ik.flat_sole
-        and swing_ik.position_reached
+        and pose.stance_ik.position_reached
+        and pose.stance_ik.flat_sole
+        and pose.swing_ik.position_reached
         and swing_bottom > 0.005
         and stance_contact
         and not swing_contact
