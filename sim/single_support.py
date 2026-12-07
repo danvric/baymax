@@ -65,6 +65,9 @@ class SingleSupportResult:
     stance_foot_slip_m: float
     stance_contact_steps: int
     swing_contact_steps: int
+    stance_ik_position_reached: bool
+    stance_ik_flat_sole: bool
+    swing_ik_position_reached: bool
     final_tilt_rad: float
     peak_tilt_rad: float
     final_stance_foot_bottom_m: float
@@ -430,6 +433,9 @@ def simulate_single_support(
         stance_foot_slip_m=stance_foot_slip,
         stance_contact_steps=stance_contact_steps,
         swing_contact_steps=swing_contact_steps,
+        stance_ik_position_reached=pose.stance_ik.position_reached,
+        stance_ik_flat_sole=pose.stance_ik.flat_sole,
+        swing_ik_position_reached=pose.swing_ik.position_reached,
         final_tilt_rad=final_tilt,
         peak_tilt_rad=peak_tilt,
         final_stance_foot_bottom_m=stance_bottom,
@@ -499,6 +505,7 @@ def main() -> int:
     print(f"settling duration: {result.settling_duration_s:.3f} s")
     print(f"settling stance/swing contact steps: {result.settling_stance_contact_steps}/{result.settling_swing_contact_steps}")
     print(f"stance/swing contact steps: {result.stance_contact_steps}/{result.swing_contact_steps}")
+    print(f"IK reached (stance position/flat, swing position): {result.stance_ik_position_reached}/{result.stance_ik_flat_sole}/{result.swing_ik_position_reached}")
     print(f"final/peak tilt: {math.degrees(result.final_tilt_rad):.3f}/{math.degrees(result.peak_tilt_rad):.3f} deg")
     print(f"peak torque: {result.peak_abs_torque_nm:.2f} Nm; saturation steps: {result.saturation_steps}")
     print("result:", "PASS" if result.recovered else "NOT YET STABLE")
