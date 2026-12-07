@@ -33,9 +33,9 @@ def main() -> int:
     candidates = []
     for side in ("L", "R"):
         for lateral_shift in (0.155, 0.17):
-            for step_inward in (0.05, 0.08, 0.10):
-                for step_length in (0.01, 0.02, 0.03):
-                    for initial_clearance in (0.05, 0.06, 0.08):
+            for step_inward in (0.05, 0.08):
+                for step_length in (0.01, 0.02):
+                    for initial_clearance in (0.05, 0.06):
                         result = simulate_single_step(
                             stance_side=side,
                             lateral_shift_m=lateral_shift,
