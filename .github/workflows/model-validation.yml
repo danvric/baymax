@@ -105,5 +105,8 @@ jobs:
       - name: Tune single-support CoM feedback gains
         run: make check-single-support-com-tune
 
+      - name: Probe one-step swing and touchdown
+        run: make check-single-step
+
       - name: Reproduce legacy position-servo baseline (expected to fail)
         run: make stand-baseline
