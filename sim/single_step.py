@@ -133,7 +133,7 @@ def simulate_single_step(
     com_roll_rate_gain_rad_s_m: float = 0.0,
     com_pitch_sign: int = -1,
     com_roll_sign: int = 1,
-    com_feedback_limit_rad: float = 0.05,
+    com_feedback_limit_rad: float = 0.15,
     settling_duration_s: float = 0.05,
 ) -> SingleStepResult:
     """Execute one forward swing and touchdown from a prepared single-support pose."""
@@ -182,13 +182,6 @@ def simulate_single_step(
     model = mujoco.MjModel.from_xml_path(
         str(Path(__file__).with_name("baymax_torque_17dof.xml"))
     )
-    # Improve frictional contact accuracy for the single-support experiment.
-    # These settings are diagnostic, not a substitute for calibrated soles.
-    model.opt.solver = mujoco.mjtSolver.mjSOL_NEWTON
-    model.opt.cone = mujoco.mjtCone.mjCONE_ELLIPTIC
-    model.opt.impratio = 10.0
-    model.opt.iterations = 100
-    model.opt.tolerance = 1e-10
     data = mujoco.MjData(model)
     pose = prepare_single_support_pose(
         model,
@@ -590,7 +583,7 @@ def main() -> int:
     parser.add_argument("--swing-gravity-compensation", action="store_true")
     parser.add_argument("--com-roll-gain", type=float, default=2.0)
     parser.add_argument("--com-pitch-rate-gain", type=float, default=0.5)
-    parser.add_argument("--com-feedback-limit", type=float, default=0.05)
+    parser.add_argument("--com-feedback-limit", type=float, default=0.15)
     args = parser.parse_args()
     result = simulate_single_step(
         stance_side=args.stance_side,
