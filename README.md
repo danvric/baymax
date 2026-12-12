@@ -31,30 +31,27 @@
 | 供电 | 24 V 锂电 ≈500 Wh，下腹滑出式 |
 | 主控 | 机载 Ubuntu；关节驱动器本地闭环 |
 
-**质量口径的取舍**：电影设定裸装约 34 kg（考据值），但 2 m 身高配 34 kg 会因质轻而站立不稳、易打滑。因此不复刻电影质量，改为"稳定优先、尽量轻、配重下移"，并将电池置于下腹以压低重心（CoM z ≈ 0.62 m）。
+**质量口径的取舍**：电影设定裸装约 34 kg（考据值），但 2 m 身高配 34 kg 会因质轻而站立不稳、易打滑。因此不复刻电影质量，改为"稳定优先、尽量轻、配重下移"，并将电池置于下腹以压低重心（CoM z ≈ 0.623 m）。
 
 ## 3. 目录结构
 
 ```
 baymax-replica/
 ├── README.md              ← 你在这里：项目总览
-├── HANDOFF.md             ← 交接文档：谁接手、接手什么、当前状态
 ├── QUICKSTART.md          ← 操作说明：怎么跑起来、怎么复现数据
 ├── DELIVERY.md            ← 交付须知：交付物清单、使用许可、免责与限制
 ├── CHANGELOG.md           ← 版本变更记录
 ├── LICENSE                ← MIT
-├── requirements.txt       ← Python 依赖
-├── Makefile               ← make setup / make check / make stand
+├── requirements.txt       ← 运行依赖
+├── requirements-dev.txt   ← 测试依赖
+├── Makefile               ← make setup / make check / make verify
 ├── docs/                  ← 23 份技术文档（00–22，按阶段编号）
 ├── sim/                   ← MuJoCo 仿真工程（模型 + 脚本）
-└── model/                 ← 外形网格（STL/OBJ + 三视校验图）
+├── model/                 ← 外形网格（STL/OBJ + 三视校验图）
+└── tests/                 ← MuJoCo 与几何回归测试
 ```
 
-三个入口文档的分工，一句话记住：
-
-- **要接手继续干** → 读 `HANDOFF.md`
-- **要把它跑起来** → 读 `QUICKSTART.md`
-- **要知道拿到了什么、能怎么用** → 读 `DELIVERY.md`
+快速开始见 `QUICKSTART.md`；交付边界与安全限制见 `DELIVERY.md`。
 
 ## 4. 文档索引
 
@@ -86,7 +83,7 @@ baymax-replica/
 
 ## 5. 仿真现状
 
-**已做到（本地可验证）**
+**已实现并纳入自动化回归测试**
 
 - MuJoCo 15 DOF 模型，整机 34.2 kg，CoM z ≈ 0.62 m，模型校验通过
 - 关节载荷实测：髋/膝峰值 165–179 Nm，踝 ≈40 Nm；直立对称位形静重力矩 ≈0
@@ -95,11 +92,11 @@ baymax-replica/
 - 两套执行器口径：`baymax.xml`（position 伺服）与 `baymax_torque.xml`（motor 力矩，髋/膝 ±180 Nm）
 - LIPM 初值：ω ≈ 3.97 rad/s，慢步 0.2–0.3 m/s、步幅 0.30 m、步频 0.67–1.0 Hz
 
-**未做到（绕不开，需外部条件）**
+**仍未完成的目标（不能误认为已交付）**
 
 | 缺口 | 卡在哪 | 需要什么 |
 |---|---|---|
-| 双足自持站立与步态闭环 | 纯比例反馈在仿真中必翻倒；本地 2 核 3.9 G 跑不了 MPC 实时优化 | 一台 ≥8 核 /16 G 内存的仿真机（A1） |
+| 双足自持站立与步态闭环 | 纯比例反馈在仿真中必翻倒；本地 2 核 3.9 G 跑不了 MPC 实时优化 | 具备可验证的双足控制器、可校准模型与安全验证；增加 CPU 不能自动解决模型/控制问题 |
 | 外皮气压-刚度实物标定 | 需要膜材试样与按压台架 | 材料小样 + 简单测试条件（C1） |
 | 软体大变形 FEM | 未搭工具链 | FEM 环境与算力 |
 | 外形网格水密与精修 | 本地无 Blender | 三视图/3D 模型，或图形环境（B1） |
@@ -108,14 +105,18 @@ baymax-replica/
 ## 6. 关键复现命令
 
 ```bash
-make setup     # 安装依赖
-make check     # 校验模型：质量、CoM、关节数
-make stand     # 站立仿真：关节静态载荷
+make setup-dev # 安装运行与测试依赖
+make verify    # 模型校验、载荷/力矩冒烟测试与回归测试
+make mesh      # 重建 STL/OBJ 与三视投影
 ```
 
 详细步骤见 [`QUICKSTART.md`](QUICKSTART.md)。
 
-## 7. 参考来源
+## 7. 自动化复现
+
+GitHub Actions 在每次 push / pull request 中安装依赖并运行 `make verify`，随后重新生成网格，再次编译 MuJoCo 模型并运行测试。当前回归覆盖模型拓扑/质量/执行器限幅/有限状态步进，以及网格连通性、水密性和约 2 m 外形包围盒。CI 通过不等于实现了自持站立或行走。
+
+## 8. 参考来源
 
 方法、选型与数值对照均来自以下公开资料：
 
@@ -130,7 +131,7 @@ make stand     # 站立仿真：关节静态载荷
 - TPU 涂层尼龙热合 — https://arxiv.org/pdf/2502.06361v1
 - CMU "Can We Build Baymax?" 研讨会索引 — https://www.cs.cmu.edu/~cga/bighero6/
 
-## 8. 许可与声明
+## 9. 许可与声明
 
 本项目为个人工程研究与仿真练习，采用 MIT 许可（见 [`LICENSE`](LICENSE)）。
 "Baymax / 大白"角色及《超能陆战队》相关形象版权归 Disney / Pixar 所有，本项目不涉及任何商业用途、不主张角色形象权利。使用前请阅读 [`DELIVERY.md`](DELIVERY.md)。
