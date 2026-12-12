@@ -127,6 +127,7 @@ def simulate_single_step(
     swing_kd_nm_s_rad: float = 8.0,
     swing_target_velocity_limit_rad_s: float = 3.0,
     swing_gravity_compensation: bool = False,
+    stance_gravity_compensation: bool = False,
     com_pitch_gain_rad_m: float = 0.0,
     com_roll_gain_rad_m: float = 2.0,
     com_pitch_rate_gain_rad_s_m: float = 0.5,
@@ -320,6 +321,8 @@ def simulate_single_step(
                 )
             else:
                 torque = kp_nm_rad * (qpos_targets[name] - angle) - kd_nm_s_rad * velocity
+            if stance_gravity_compensation and name.startswith(f"{stance_side}_"):
+                torque += float(data.qfrc_bias[dadr])
             if bool(model.actuator_ctrllimited[actuator]):
                 lower, upper = model.actuator_ctrlrange[actuator]
                 clipped = min(float(upper), max(float(lower), torque))
@@ -581,6 +584,7 @@ def main() -> int:
     parser.add_argument("--swing-kd", type=float, default=8.0)
     parser.add_argument("--swing-target-velocity-limit", type=float, default=3.0)
     parser.add_argument("--swing-gravity-compensation", action="store_true")
+    parser.add_argument("--stance-gravity-compensation", action="store_true")
     parser.add_argument("--com-roll-gain", type=float, default=2.0)
     parser.add_argument("--com-pitch-rate-gain", type=float, default=0.5)
     parser.add_argument("--com-feedback-limit", type=float, default=0.15)
@@ -596,6 +600,7 @@ def main() -> int:
         swing_kd_nm_s_rad=args.swing_kd,
         swing_target_velocity_limit_rad_s=args.swing_target_velocity_limit,
         swing_gravity_compensation=args.swing_gravity_compensation,
+        stance_gravity_compensation=args.stance_gravity_compensation,
         com_roll_gain_rad_m=args.com_roll_gain,
         com_pitch_rate_gain_rad_s_m=args.com_pitch_rate_gain,
         com_feedback_limit_rad=args.com_feedback_limit,
@@ -606,6 +611,7 @@ def main() -> int:
     print(f"step inward: {result.step_inward_m:.3f} m")
     print(f"step length: {result.step_length_m:.3f} m")
     print(f"CoM feedback gains (roll / pitch-rate): {args.com_roll_gain:.3f} / {args.com_pitch_rate_gain:.3f}; clamp: {args.com_feedback_limit:.3f} rad")
+    print(f"stance gravity compensation: {args.stance_gravity_compensation}")
     print(f"touchdown: {result.touchdown_detected}; time: {result.touchdown_time_s}; phase: {result.touchdown_phase}")
     print(f"touchdown position error: {result.touchdown_position_error_m}")
     print(f"final swing-foot target error: {result.final_swing_target_error_m:.4f} m")

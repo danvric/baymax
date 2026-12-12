@@ -47,6 +47,7 @@ def main() -> int:
                             double_support_hold_s=0.40,
                             swing_kp_nm_rad=600.0,
                             swing_kd_nm_s_rad=8.0,
+                            stance_gravity_compensation=True,
                         )
                         candidates.append((score(result), side, lateral_shift, step_inward, step_length, initial_clearance, 0.40, result))
     candidates.sort(key=lambda item: item[0])

@@ -120,7 +120,7 @@ check-single-support-com-tune:
 	$(PY) sim/tune_single_support_com_feedback.py
 
 check-single-step:
-	$(PY) sim/single_step.py
+	$(PY) sim/single_step.py --stance-gravity-compensation
 
 check-single-step-tune:
 	$(PY) sim/tune_single_step.py
