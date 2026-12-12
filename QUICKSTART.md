@@ -38,17 +38,18 @@ make verify
 它依次执行：
 1. 编译并检查 position / torque 两套 MuJoCo 模型。
 2. 输出当前模型的自由度、质量、质心。
-3. 运行站立/静态载荷诊断和 torque actuator 冒烟仿真。
+3. 运行 torque actuator 冒烟仿真。
 4. 运行几何与 MuJoCo 回归测试。
 
 也可以逐项执行：
 
 ```bash
 python sim/model_check.py
-python sim/stand.py
 python sim/torque_pd.py
 python -m pytest -q
 ```
+
+`sim/stand.py` 仅作为旧版固定关节目标伺服诊断保留；它的末帧 actuator force 不是静力学逆动力学结果，不能用于静态载荷或电机选型。`make verify` 不计算真实静态关节载荷。
 
 预期模型拓扑：`nq=22, nv=21, njnt=16, nu=15`；15 个执行关节之外还包括一个 6-DoF 浮动根关节。模型质量为 34.2 kg，初始位形总质心高度约 0.675 m。测试检查的是模型定义与数值运行，不代表有稳定步态。
 
@@ -59,7 +60,7 @@ python sim/stand_balance.py
 python sim/controller_stand.py
 ```
 
-`stand_balance.py` 是历史裸 P 反馈对照；`controller_stand.py` 是带角速度阻尼的简化踝-髋位置控制示例。后者的小角度恢复表现由 `perturbation_sweep.py` 与自动化测试验证，但不代表完整安全/鲁棒性验收，也不应直接连接实体电机。
+`stand.py` 是旧版固定关节目标伺服诊断，其末帧 actuator force 不能作为电机静载/峰值数据；`stand_balance.py` 是历史裸 P 反馈对照；`controller_stand.py` 是带角速度阻尼的简化踝-髋位置控制示例。后者的小角度恢复表现由 `perturbation_sweep.py` 与自动化测试验证，但不代表完整安全/鲁棒性验收，也不应直接连接实体电机。
 
 ```bash
 python sim/torque_pd.py
@@ -100,7 +101,6 @@ py -3.12 -m venv .venv
 python -m pip install --upgrade pip
 python -m pip install -r requirements-dev.txt
 python sim/model_check.py
-python sim/stand.py
 python sim/torque_pd.py
 python -m pytest -q
 python sim/build_mesh.py
