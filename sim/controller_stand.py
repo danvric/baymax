@@ -20,7 +20,7 @@ R_HP,R_HR,R_KN,R_AK = "R_hip_pitch","R_hip_roll","R_knee","R_ankle"
 K_pitch_ank, K_pitch_hip = float(sys.argv[1]) if len(sys.argv)>1 else 1.2, 0.6
 K_roll_hip = float(sys.argv[2]) if len(sys.argv)>2 else 1.0
 K_com = 0.4
-PELVIS_Z = 0.67  # 足底贴地
+PELVIS_Z = 0.72  # 足底贴地
 
 mujoco.mj_resetData(m, d)
 d.qpos[0:3] = [0, 0, PELVIS_Z]
