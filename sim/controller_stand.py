@@ -1,10 +1,11 @@
+from pathlib import Path
 """站立平衡基线：踝-髋策略（ankle + hip strategy）位置伺服控制。
 对照旧 stand_balance.py 的裸 P 反馈。输出量化站立指标。
-前后俯仰绕 x 轴(倾 y)，左右侧倾绕 y 轴(倾 x)。
+前后俯仰采用 y 轴角，左右侧倾采用 x 轴角。
 """
 import mujoco, numpy as np, sys
 
-m = mujoco.MjModel.from_xml_path("baymax.xml")
+m = mujoco.MjModel.from_xml_path(str(Path(__file__).with_name("baymax.xml")))
 d = mujoco.MjData(m)
 
 jnames = ["head_yaw","L_sh_pitch","L_sh_roll","L_elbow","R_sh_pitch","R_sh_roll","R_elbow",
@@ -19,7 +20,7 @@ R_HP,R_HR,R_KN,R_AK = "R_hip_pitch","R_hip_roll","R_knee","R_ankle"
 K_pitch_ank, K_pitch_hip = float(sys.argv[1]) if len(sys.argv)>1 else 1.2, 0.6
 K_roll_hip = float(sys.argv[2]) if len(sys.argv)>2 else 1.0
 K_com = 0.4
-PELVIS_Z = 0.67  # 足底贴地
+PELVIS_Z = 0.72  # 足底贴地
 
 mujoco.mj_resetData(m, d)
 d.qpos[0:3] = [0, 0, PELVIS_Z]
@@ -40,11 +41,12 @@ for step in range(N):
     target = {n:0.0 for n in jnames}
 
     # 前后(俯仰)：双踝同向 + 双髋同向补偿
-    fb_p = K_pitch_ank*pitch + K_com*com[1]
+    omega = d.qvel[3:6]
+    fb_p = K_pitch_ank*pitch + 0.22*omega[1] + K_com*com[1]
     target[L_AK]=target[R_AK]= fb_p
     target[L_HP]=target[R_HP]= K_pitch_hip*pitch
     # 左右(侧倾)：髋 roll 补偿（模型无踝 roll）
-    fb_r = K_roll_hip*roll + K_com*com[0]
+    fb_r = K_roll_hip*roll + 0.22*omega[0] + K_com*com[0]
     target[L_HR]=target[R_HR]= fb_r
     # 膝保持微屈，吸收落地
     target[L_KN]=target[R_KN]= -0.05
