@@ -1,6 +1,7 @@
+from pathlib import Path
 import mujoco, numpy as np
 
-model = mujoco.MjModel.from_xml_path("baymax.xml")
+model = mujoco.MjModel.from_xml_path(str(Path(__file__).with_name("baymax.xml")))
 data = mujoco.MjData(model)
 
 jnames = ["head_yaw","L_sh_pitch","L_sh_roll","L_elbow","R_sh_pitch","R_sh_roll","R_elbow",
