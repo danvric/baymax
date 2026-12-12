@@ -1,10 +1,11 @@
+from pathlib import Path
 """站立平衡基线：踝-髋策略（ankle + hip strategy）位置伺服控制。
 对照旧 stand_balance.py 的裸 P 反馈。输出量化站立指标。
 前后俯仰绕 x 轴(倾 y)，左右侧倾绕 y 轴(倾 x)。
 """
 import mujoco, numpy as np, sys
 
-m = mujoco.MjModel.from_xml_path("baymax.xml")
+m = mujoco.MjModel.from_xml_path(str(Path(__file__).with_name("baymax.xml")))
 d = mujoco.MjData(m)
 
 jnames = ["head_yaw","L_sh_pitch","L_sh_roll","L_elbow","R_sh_pitch","R_sh_roll","R_elbow",
