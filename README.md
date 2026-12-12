@@ -83,10 +83,10 @@ baymax-replica/
 
 ## 5. 仿真现状
 
-**已实现并纳入自动化回归测试（46 项测试通过，另有 6 个子测试场景）**
+**已实现并纳入自动化回归测试（54 项测试通过，另有 6 个子测试场景；以最新 CI 为准）**
 
 - 两套主模型为 15 个驱动关节 + 6-DoF 浮动基；另有 17 DOF 踝 roll 实验变体。三套模型 MJCF 质量约 34.2 kg；模型编译与状态回归由 CI 检查
-- 小扰动恢复：两套 15 DOF 主模型通过初始 ±3° 姿态偏差与 ±0.1 rad/s 角速度的 12 s 双向恢复测试；17 DOF 实验变体另通过左右脚各 1 s 单脚静态支撑和指定短脉冲推力测试；这不是完整 WBC/ZMP 或步态验证
+- 小扰动恢复：两套 15 DOF 主模型通过初始 ±3° 姿态偏差与 ±0.1 rad/s 角速度的 12 s 双向恢复测试；另有中立姿态接触保持、0.25 Nm 姿态扰动和 5–7.5 N 短水平推力局部回归；17 DOF 实验变体通过左右单脚静态支撑及指定短脉冲推力测试。这些都不是完整 WBC/ZMP 或步态验证
 - 足底几何包络：双足模型宽度/前后尺寸为工程初值；静态几何裕度不等于动态 ZMP 裕度
 - 关节行程校核覆盖直立/下垂/慢步迈步
 - 两套主模型：`baymax.xml`（position 伺服）与 `baymax_torque.xml`（motor 力矩，15 DOF）。另有 `baymax_torque_17dof.xml` 增加左右踝 roll，并对指定工况的单脚静态支撑做实验性验证；不等于能迈步。
@@ -112,6 +112,7 @@ make support-17 # 左右侧 17 DOF 单脚静态支撑诊断
 make check-lipm check-lipm-2d # 解析 LIPM 参考模型
 make check-footstep-planner # 捕获点落脚目标
 make check-swing-trajectory # 摆动足五次参考轨迹
+make check-neutral-stance check-torque-balance check-com-balance # 中立姿态与局部力矩反馈
 make test-experimental-17dof # 实验模型专属回归
 make diagnostics # 接触审计与历史失稳控制基线
 make mesh      # 重建 STL/OBJ 与三视投影
