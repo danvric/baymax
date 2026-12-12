@@ -29,6 +29,8 @@ jobs:
         run: make verify
       - name: Audit contact geometry and historical balance baselines
         run: make diagnostics
+      - name: Run experimental 17-DOF single-support command-line probes
+        run: make support-17
       - name: Regenerate geometry
         run: make mesh
       - name: Recompile models with regenerated mesh and re-run tests
