@@ -1,6 +1,6 @@
 from pathlib import Path
-"""力矩执行器底层 PD 持角测试（阶段 B 前置）。
-τ = Kp(θd-θ) - Kd·θ̇，ctrl 直接为力矩。验证力矩链路稳定保形，不做高层平衡。
+"""力矩执行器站立恢复原型：关节 PD + 浮动基姿态/角速度反馈。
+这是简化双支撑仿真控制器，不是完整 WBC/MPC，也不是实体电机控制程序。
 """
 import mujoco, numpy as np, sys
 
@@ -37,7 +37,7 @@ for step in range(N):
     for i,n in enumerate(jnames):
         th=d.qpos[adr[i]]; thd=d.qvel[vadr[i]]
         des = -0.05 if i in (KNEE,KNEE_R) else 0.0
-        tau[i]=Kp*(des-th)-Kd*thd
+        tau[AIDX[n]]=Kp*(des-th)-Kd*thd
     # Floating-base attitude feedback: hip/ankle pitch and hip roll.
     pitch, roll = tilt()
     omega = d.qvel[3:6]
