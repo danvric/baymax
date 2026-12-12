@@ -1,9 +1,10 @@
+from pathlib import Path
 """力矩执行器底层 PD 持角测试（阶段 B 前置）。
 τ = Kp(θd-θ) - Kd·θ̇，ctrl 直接为力矩。验证力矩链路稳定保形，不做高层平衡。
 """
 import mujoco, numpy as np, sys
 
-m = mujoco.MjModel.from_xml_path("baymax_torque.xml")
+m = mujoco.MjModel.from_xml_path(str(Path(__file__).with_name("baymax_torque.xml")))
 d = mujoco.MjData(m)
 
 jnames = ["head_yaw","L_sh_pitch","L_sh_roll","L_elbow","R_sh_pitch","R_sh_roll","R_elbow",
