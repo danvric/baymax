@@ -61,7 +61,7 @@ baymax-replica/
 | 01 | `docs/01_规格基线.md` | 电影考据、尺寸/质量/自由度边界锁定 |
 | 02 | `docs/02_总体架构方案.md` | 骨架/外皮/驱动/传感/供电/安全选型 |
 | 03 | `docs/03_分系统详细设计.md` | 质量预算、关节扭矩分级、材料分区 |
-| 04 | `docs/04_仿真建模报告.md` | MuJoCo 15 actuator 模型、接触审计与小扰动恢复验证 |
+| 04 | `docs/04_仿真建模报告.md` | 15 DOF 主模型、17 DOF 实验模型、接触审计与小扰动恢复验证 |
 | 05 | `docs/05_难点与创新点报告.md` | 对标矩阵、空白定位、创新定性（含 2026-12 校准） |
 | 06 | `docs/06_外观规格与物理修正.md` | 三视比例、外形特征、物理冲突改进 |
 | 07 | `docs/07_版型与外形细化.md` | 工具链、外形尺寸初值、皮瓣分片、关节余量 |
@@ -90,7 +90,8 @@ baymax-replica/
 - 足底几何包络：双足模型宽度/前后尺寸为工程初值；静态几何裕度不等于动态 ZMP 裕度
 - 关节行程校核覆盖直立/下垂/慢步迈步
 - 两套主模型：`baymax.xml`（position 伺服）与 `baymax_torque.xml`（motor 力矩，15 DOF）。另有 `baymax_torque_17dof.xml` 增加左右踝 roll，并对指定工况的单脚静态支撑做实验性验证；不等于能迈步。
-- LIPM 初值：ω ≈ 3.81 rad/s，慢步 0.2–0.3 m/s、步幅 0.30 m、步频 0.67–1.0 Hz
+- LIPM/规划工具：1D/2D 解析模型、捕获点落脚目标规划、五次多项式摆腿参考生成；均为数学/运动学工具，不包含 MuJoCo 机器人动力学、接触状态机或闭环步态
+- LIPM 初值：ω ≈ 3.81 rad/s（CoM 高度 0.675 m），慢步 0.2–0.3 m/s、步幅 0.30 m、步频 0.67–1.0 Hz
 
 **仍未完成的目标（不能误认为已交付）**
 
@@ -108,6 +109,9 @@ baymax-replica/
 make setup-dev # 安装运行与测试依赖
 make verify    # 三套模型校验、torque actuator 冒烟测试与回归测试
 make support-17 # 左右侧 17 DOF 单脚静态支撑诊断
+make check-lipm check-lipm-2d # 解析 LIPM 参考模型
+make check-footstep-planner # 捕获点落脚目标
+make check-swing-trajectory # 摆动足五次参考轨迹
 make test-experimental-17dof # 实验模型专属回归
 make diagnostics # 接触审计与历史失稳控制基线
 make mesh      # 重建 STL/OBJ 与三视投影

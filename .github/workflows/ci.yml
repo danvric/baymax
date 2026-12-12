@@ -31,6 +31,8 @@ jobs:
         run: make diagnostics
       - name: Run experimental 17-DOF single-support command-line probes
         run: make support-17
+      - name: Run analytical LIPM and kinematic planning demos
+        run: make check-lipm check-lipm-2d check-footstep-planner check-swing-trajectory
       - name: Regenerate geometry
         run: make mesh
       - name: Recompile models with regenerated mesh and re-run tests
