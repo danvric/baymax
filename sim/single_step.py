@@ -127,6 +127,12 @@ def simulate_single_step(
     swing_kd_nm_s_rad: float = 8.0,
     swing_target_velocity_limit_rad_s: float = 3.0,
     swing_gravity_compensation: bool = False,
+    com_pitch_gain_rad_m: float = 0.0,
+    com_roll_gain_rad_m: float = 2.0,
+    com_pitch_rate_gain_rad_s_m: float = 0.5,
+    com_roll_rate_gain_rad_s_m: float = 0.0,
+    com_pitch_sign: int = -1,
+    com_roll_sign: int = 1,
     settling_duration_s: float = 0.05,
 ) -> SingleStepResult:
     """Execute one forward swing and touchdown from a prepared single-support pose."""
@@ -164,6 +170,11 @@ def simulate_single_step(
         raise ValueError("swing_kd_nm_s_rad must be finite and non-negative")
     if not math.isfinite(swing_target_velocity_limit_rad_s) or swing_target_velocity_limit_rad_s <= 0.0:
         raise ValueError("swing_target_velocity_limit_rad_s must be finite and positive")
+    com_gains = (com_pitch_gain_rad_m, com_roll_gain_rad_m, com_pitch_rate_gain_rad_s_m, com_roll_rate_gain_rad_s_m)
+    if not all(math.isfinite(value) and value >= 0.0 for value in com_gains):
+        raise ValueError("CoM feedback gains must be finite and non-negative")
+    if com_pitch_sign not in (-1, 1) or com_roll_sign not in (-1, 1):
+        raise ValueError("CoM feedback signs must be either -1 or +1")
 
     model = mujoco.MjModel.from_xml_path(
         str(Path(__file__).with_name("baymax_torque_17dof.xml"))
@@ -203,6 +214,7 @@ def simulate_single_step(
     double_steps = max(1, math.ceil(double_support_hold_s / dt))
     settle_steps = max(1, math.ceil(settling_duration_s / dt))
     ik_data = mujoco.MjData(model)
+    com_reference_xy = np.asarray(pose.com_xyz_m[:2], dtype=float)
 
     def update_stance_ik(target_xyz: tuple[float, float, float]) -> bool:
         ik_data.qpos[:] = data.qpos
@@ -264,17 +276,29 @@ def simulate_single_step(
         angular_rate = data.qvel[root_dadr + 3 : root_dadr + 6]
         pitch_rate_x = float(angular_rate[0])
         roll_rate_y = float(angular_rate[1])
+        mujoco.mj_subtreeVel(model, data)
+        com_xy = data.subtree_com[1, :2]
+        com_velocity = data.subtree_linvel[1]
+        com_dx = float(com_xy[0] - com_reference_xy[0])
+        com_dy = float(com_xy[1] - com_reference_xy[1])
+        com_vx, com_vy = float(com_velocity[0]), float(com_velocity[1])
         peak = 0.0
         saturated = 0
         for name, (qadr, dadr, actuator) in joints.items():
             angle = float(data.qpos[qadr])
             velocity = float(data.qvel[dadr])
             if name == f"{stance_side}_hip_pitch" and attitude_kp_nm_rad > 0.0:
-                desired = qpos_targets[name] + pitch_x
+                desired = qpos_targets[name] + pitch_x + com_pitch_sign * (
+                    com_pitch_gain_rad_m * com_dy
+                    + com_pitch_rate_gain_rad_s_m * com_vy
+                )
                 desired_rate = stance_qvel_targets[name] + pitch_rate_x
                 torque = attitude_kp_nm_rad * (desired - angle) + attitude_kd_nm_s_rad * (desired_rate - velocity)
             elif name == f"{stance_side}_hip_roll" and attitude_kp_nm_rad > 0.0:
-                desired = qpos_targets[name] + roll_y
+                desired = qpos_targets[name] + roll_y + com_roll_sign * (
+                    com_roll_gain_rad_m * com_dx
+                    + com_roll_rate_gain_rad_s_m * com_vx
+                )
                 desired_rate = stance_qvel_targets[name] + roll_rate_y
                 torque = attitude_kp_nm_rad * (desired - angle) + attitude_kd_nm_s_rad * (desired_rate - velocity)
             elif name.startswith(f"{swing_side}_"):
@@ -315,6 +339,8 @@ def simulate_single_step(
         settling_swing_contacts += int(swing_side in contacts)
 
     mujoco.mj_forward(model, data)
+    mujoco.mj_subtreeVel(model, data)
+    com_reference_xy = data.subtree_com[1, :2].copy()
     initial_root = data.qpos[root_qadr : root_qadr + 3].copy()
     stance_geom = int(mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, f"{stance_side}_foot_g"))
     stance_foot_initial = data.geom_xpos[stance_geom].copy()
@@ -550,6 +576,8 @@ def main() -> int:
     parser.add_argument("--swing-kd", type=float, default=8.0)
     parser.add_argument("--swing-target-velocity-limit", type=float, default=3.0)
     parser.add_argument("--swing-gravity-compensation", action="store_true")
+    parser.add_argument("--com-roll-gain", type=float, default=2.0)
+    parser.add_argument("--com-pitch-rate-gain", type=float, default=0.5)
     args = parser.parse_args()
     result = simulate_single_step(
         stance_side=args.stance_side,
@@ -562,12 +590,15 @@ def main() -> int:
         swing_kd_nm_s_rad=args.swing_kd,
         swing_target_velocity_limit_rad_s=args.swing_target_velocity_limit,
         swing_gravity_compensation=args.swing_gravity_compensation,
+        com_roll_gain_rad_m=args.com_roll_gain,
+        com_pitch_rate_gain_rad_s_m=args.com_pitch_rate_gain,
     )
     print("=== 17-DOF single-step swing/landing probe (not a walking gait) ===")
     print(f"stance/swing: {result.stance_side}/{result.swing_side}")
     print(f"lateral CoM transfer: {result.lateral_shift_m:.3f} m")
     print(f"step inward: {result.step_inward_m:.3f} m")
     print(f"step length: {result.step_length_m:.3f} m")
+    print(f"CoM feedback gains (roll / pitch-rate): {args.com_roll_gain:.3f} / {args.com_pitch_rate_gain:.3f}")
     print(f"touchdown: {result.touchdown_detected}; time: {result.touchdown_time_s}; phase: {result.touchdown_phase}")
     print(f"touchdown position error: {result.touchdown_position_error_m}")
     print(f"final swing-foot target error: {result.final_swing_target_error_m:.4f} m")
