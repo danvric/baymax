@@ -14,7 +14,7 @@
 |---|---|
 | `baymax.xml` | MuJoCo 15 DOF 模型，position 伺服版 |
 | `baymax_torque.xml` | 同一模型，motor 力矩执行器版（髋/膝 ±180 Nm） |
-| `inspect.py` | 模型校验：DOF / 质量 / CoM |
+| `model_check.py` | 模型校验：状态数 / 质量 / CoM |
 | `stand.py` | 直立位形下的关节静态重力矩 |
 | `stand_balance.py` | 基础 P 反馈站立（会翻倒，用于证明结论） |
 | `controller_stand.py` | 踝-髋策略基线（会翻倒） |
@@ -25,6 +25,8 @@
 | `mesh_preview.png` | 外形-骨架包裹渲染 |
 
 ### 1.3 外形网格（`model/`）
+
+`make mesh` 可从参数脚本重建粗坯与单一连通水密隐式网格，并生成正/侧/顶三视图。该网格是工程包络，不是电影原始 3D 资产扫描或已验证的皮囊裁片。
 
 三套网格 × (STL + OBJ + 三视图 PNG)：拼合粗坯、隐式融合、2.0 m 校正版。
 
@@ -101,16 +103,20 @@
 
 完整 URL 列表见 `README.md` 第 7 节。
 
-## 6. 交付形式
+## 6. 可复现入口
+
+`QUICKSTART.md` 给出 Linux/WSL2 与 Windows PowerShell 命令。推荐在克隆后的仓库根目录创建虚拟环境、安装 `requirements-dev.txt`，然后运行 `make verify` 与 `make mesh`。GitHub Actions 自动执行相同的模型编译、回归测试与网格重建检查。
+
+## 7. 交付形式
 
 - 本仓库：完整源码 + 文档 + 网格，Git 可直接 clone
 - 压缩包：`baymax-replica-v1.0.zip`（含全部内容，解压即用）
 
-## 7. 验收标准
+## 8. 验收标准
 
 拿到交付物后，用这三条判断是否合格：
 
-1. `make check` 输出 `nu 15`、`34.2 kg`、`CoM 0.623 m`
+1. `make verify` 中模型测试通过：`nu=15`、`34.2 kg`、初始 `CoM z≈0.623 m`
 2. `make stand` 输出髋/膝 165–179 Nm 区间
 3. `docs/` 下 23 份文档齐全，`00` 索引可跳转
 
