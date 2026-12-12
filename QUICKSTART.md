@@ -1,6 +1,6 @@
 # QUICKSTART · 可复现运行说明
 
-本项目提供可复现的设计文档、MuJoCo 刚体仿真、程序化外形网格和自动化回归测试。当前版本包含一个通过小扰动仿真回归的双支撑站立反馈原型，但**没有完成完整鲁棒站立、行走或实体样机验收**；不能把仿真结果当作真实硬件能力。
+本项目提供可复现的设计文档、MuJoCo 刚体仿真、程序化外形网格和自动化回归测试；另含增加踝 roll 的 17 DOF 实验模型，可复现短时单脚静态支撑。**完整鲁棒站立、连续步行和实体样机均未验收**，不能把仿真结果当作真实硬件能力。
 
 ## 1. 环境
 
@@ -36,7 +36,7 @@ make verify
 ```
 
 它依次执行：
-1. 编译并检查 position / torque 两套 MuJoCo 模型。
+1. 编译并检查两套主模型及 17 DOF 踝 roll 实验模型。
 2. 输出当前模型的自由度、质量、质心。
 3. 运行 torque actuator 冒烟仿真。
 4. 运行几何与 MuJoCo 回归测试。
@@ -51,7 +51,7 @@ python -m pytest -q
 
 `sim/stand.py` 仅作为旧版固定关节目标伺服诊断保留；它的末帧 actuator force 不是静力学逆动力学结果，不能用于静态载荷或电机选型。`make verify` 不计算真实静态关节载荷。
 
-预期模型拓扑：`nq=22, nv=21, njnt=16, nu=15`；15 个执行关节之外还包括一个 6-DoF 浮动根关节。模型质量为 34.2 kg，初始位形总质心高度约 0.675 m。测试检查的是模型定义与数值运行，不代表有稳定步态。
+两套主模型拓扑为 `nq=22, nv=21, njnt=16, nu=15`；17 DOF 实验模型为 `nq=24, nv=23, njnt=18, nu=17`。三者均使用 6-DoF 浮动根关节，MJCF 质量参数均约 34.2 kg。模型编译与状态测试不代表完整步态。
 
 ## 4. 运行诊断控制基线
 
@@ -67,6 +67,24 @@ python sim/torque_pd.py
 ```
 
 此脚本验证 motor 力矩执行器接口，使用关节 PD 加躯干 pitch/roll 反馈及角速度阻尼。它没有 CoM/ZMP 规划、接触力分配或摩擦锥约束；通过测试不能推出机器人能够行走或在未知地面上稳健站立。
+
+### 4.1 实验性 17 DOF 单脚静态支撑
+
+17 DOF 变体仅在基础 15 DOF 模型上增加左右踝 roll，作为横向足底保持实验，不替代主设计模型。它已提供左右支撑脚各 1 秒持姿、指定短脉冲推力恢复的 MuJoCo 回归；这不是迈步测试，也不代表连续步态。
+
+```bash
+make support-17
+make test-experimental-17dof
+```
+
+直接运行单侧诊断：
+
+```bash
+python sim/single_support.py --stance-side L --duration 1.0
+python sim/single_support.py --stance-side R --duration 1.0
+```
+
+诊断的 PASS 条件包括支撑脚持续接触、摆动脚不触地、CoM 投影不越出单脚支撑多边形、足滑移/根部漂移和姿态误差受限、执行器无饱和。它不验证支撑相切换、原地踏步或行走。
 
 ## 5. 重建外形网格
 
@@ -120,4 +138,4 @@ python sim/view_mesh.py
 
 ## 8. 自动化验证
 
-GitHub Actions 会在 push / pull request 中运行相同检查：安装依赖、`make verify`、重新生成网格、再次编译两个 MuJoCo 模型和运行测试。请以仓库 Actions 的最新绿色运行作为 MuJoCo 环境验证依据。
+GitHub Actions 会在 push / pull request 中运行模型检查、`make verify`、自动回归（含 17 DOF 实验变体的单脚静态支撑）与网格重建。绿色 CI 只证明这些规定工况可复现，不证明连续步态或真实硬件能力。
