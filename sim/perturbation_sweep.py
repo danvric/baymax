@@ -145,7 +145,7 @@ def main() -> None:
             f"{item.mode:8s} signs(p,r)=({item.sign_pitch:+d},{item.sign_roll:+d}) "
             f"final(r,p)=({item.final_roll:+.2f},{item.final_pitch:+.2f})deg "
             f"peak(|r|,|p|)=({item.peak_roll:.2f},{item.peak_pitch:.2f})deg "
-            f"CoMz(min/final)=({item.min_com_z:.3f}/{item.final_com:.3f}) "
+            f"CoMz(min/final)=({item.min_com_z:.3f}/{item.final_com_z:.3f}) "
             f"PASS={item.success}"
         )
     best = sorted(results, key=lambda x: (
