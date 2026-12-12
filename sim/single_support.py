@@ -513,7 +513,7 @@ def simulate_single_support(
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Probe one-foot support under MuJoCo gravity and contact dynamics."
+        description="Probe one-foot support under MuJoCo gravity and contact dynamics (experimental 17-DOF model)."
     )
     parser.add_argument("--stance-side", choices=("L", "R"), default="L")
     parser.add_argument("--shift", type=float, default=0.155)
@@ -577,7 +577,7 @@ def main() -> int:
         com_pitch_sign=args.com_pitch_sign,
         com_roll_sign=args.com_roll_sign,
     )
-    print("=== Single-support feasibility probe (17 DOF, no push) ===")
+    print("=== Single-support feasibility probe (experimental 17 DOF) ===")
     print(f"stance side: {result.stance_side}")
     print(f"CoM initial/final: {result.initial_com_xyz_m} -> {result.final_com_xyz_m} m")
     print(f"support bounds XY: {result.support_bounds_xy_m}")
@@ -601,9 +601,8 @@ def main() -> int:
     print(f"disturbance applied steps: {result.disturbance_applied_steps}")
     print(f"peak torque: {result.peak_abs_torque_nm:.2f} Nm; saturation steps: {result.saturation_steps}")
     print("result:", "PASS" if result.recovered else "NOT YET STABLE")
-    # This is an exploratory diagnostic. A failure is an informative result,
-    # not a reason to make the general validation workflow fail.
-    return 0
+    # Fail this explicit diagnostic target if the stated support criteria are not met.
+    return 0 if result.recovered else 1
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 PY ?= python3
 
-.PHONY: help setup setup-dev check stand torque-smoke test verify diagnostics test-controller mesh clean
+.PHONY: help setup setup-dev check stand torque-smoke test test-experimental-17dof support-17 verify diagnostics test-controller mesh clean
 
 help:
 	@echo "make setup           Install runtime dependencies"
@@ -9,6 +9,8 @@ help:
 	@echo "make stand           Run legacy servo diagnostic (not a load estimate)"
 	@echo "make torque-smoke    Run the torque-actuator smoke test"
 	@echo "make test            Run automated regression tests"
+	@echo "make test-experimental-17dof  Test ankle-roll model and single-support cases"
+	@echo "make support-17      Run left/right one-second single-support probes"
 	@echo "make verify          Run model check + torque smoke + regression tests"
 	@echo "make diagnostics    Run contact audit and stance perturbation diagnostics"
 	@echo "make test-controller Run legacy controller comparison diagnostics"
@@ -32,6 +34,13 @@ torque-smoke:
 
 test:
 	$(PY) -m pytest -q
+
+test-experimental-17dof:
+	$(PY) -m pytest -q tests/test_17dof_model.py tests/test_single_support.py
+
+support-17:
+	$(PY) sim/single_support.py --stance-side L --duration 1.0
+	$(PY) sim/single_support.py --stance-side R --duration 1.0
 
 verify: check torque-smoke test
 
