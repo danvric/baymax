@@ -128,4 +128,11 @@
     <motor name="R_knee_mj" joint="R_knee" ctrlrange="-180 180"/>
     <motor name="R_ankle_mj" joint="R_ankle" ctrlrange="-60 60"/>
   </actuator>
+  <keyframe>
+    <key name="neutral_stand"
+         qpos="0 0 0.70 1 0 0 0
+               0 0 0 0 0 0 0
+               0.259 0 -0.518 0.259
+               0.259 0 -0.518 0.259"/>
+  </keyframe>
 </mujoco>
