@@ -41,11 +41,12 @@ for step in range(N):
     target = {n:0.0 for n in jnames}
 
     # 前后(俯仰)：双踝同向 + 双髋同向补偿
-    fb_p = K_pitch_ank*pitch + K_com*com[1]
+    omega = d.qvel[3:6]
+    fb_p = K_pitch_ank*pitch + 0.22*omega[1] + K_com*com[1]
     target[L_AK]=target[R_AK]= fb_p
     target[L_HP]=target[R_HP]= K_pitch_hip*pitch
     # 左右(侧倾)：髋 roll 补偿（模型无踝 roll）
-    fb_r = K_roll_hip*roll + K_com*com[0]
+    fb_r = K_roll_hip*roll + 0.22*omega[0] + K_com*com[0]
     target[L_HR]=target[R_HR]= fb_r
     # 膝保持微屈，吸收落地
     target[L_KN]=target[R_KN]= -0.05
