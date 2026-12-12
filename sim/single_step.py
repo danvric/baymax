@@ -128,6 +128,7 @@ def simulate_single_step(
     swing_target_velocity_limit_rad_s: float = 3.0,
     swing_gravity_compensation: bool = False,
     stance_gravity_compensation: bool = False,
+    swing_attitude_fraction: float = 0.25,
     com_pitch_gain_rad_m: float = 0.0,
     com_roll_gain_rad_m: float = 2.0,
     com_pitch_rate_gain_rad_s_m: float = 0.5,
@@ -179,6 +180,8 @@ def simulate_single_step(
         raise ValueError("CoM feedback signs must be either -1 or +1")
     if not math.isfinite(com_feedback_limit_rad) or com_feedback_limit_rad <= 0.0:
         raise ValueError("com_feedback_limit_rad must be finite and positive")
+    if not math.isfinite(swing_attitude_fraction) or not 0.0 <= swing_attitude_fraction <= 1.0:
+        raise ValueError("swing_attitude_fraction must be between 0 and 1")
 
     model = mujoco.MjModel.from_xml_path(
         str(Path(__file__).with_name("baymax_torque_17dof.xml"))
@@ -308,9 +311,17 @@ def simulate_single_step(
                 desired_rate = stance_qvel_targets[name] + roll_rate_y
                 torque = attitude_kp_nm_rad * (desired - angle) + attitude_kd_nm_s_rad * (desired_rate - velocity)
             elif name.startswith(f"{swing_side}_"):
+                desired = qpos_targets[name]
+                desired_rate = swing_qvel_targets[name]
+                if name == f"{swing_side}_hip_pitch" and attitude_kp_nm_rad > 0.0:
+                    desired += swing_attitude_fraction * (pitch_x + pitch_com_correction)
+                    desired_rate += swing_attitude_fraction * pitch_rate_x
+                elif name == f"{swing_side}_hip_roll" and attitude_kp_nm_rad > 0.0:
+                    desired += swing_attitude_fraction * (roll_y + roll_com_correction)
+                    desired_rate += swing_attitude_fraction * roll_rate_y
                 torque = (
-                    swing_kp_nm_rad * (qpos_targets[name] - angle)
-                    + swing_kd_nm_s_rad * (swing_qvel_targets[name] - velocity)
+                    swing_kp_nm_rad * (desired - angle)
+                    + swing_kd_nm_s_rad * (desired_rate - velocity)
                 )
                 if swing_gravity_compensation:
                     torque += float(data.qfrc_bias[dadr])
@@ -585,6 +596,7 @@ def main() -> int:
     parser.add_argument("--swing-target-velocity-limit", type=float, default=3.0)
     parser.add_argument("--swing-gravity-compensation", action="store_true")
     parser.add_argument("--stance-gravity-compensation", action="store_true")
+    parser.add_argument("--swing-attitude-fraction", type=float, default=0.25)
     parser.add_argument("--com-roll-gain", type=float, default=2.0)
     parser.add_argument("--com-pitch-rate-gain", type=float, default=0.5)
     parser.add_argument("--com-feedback-limit", type=float, default=0.15)
@@ -601,6 +613,7 @@ def main() -> int:
         swing_target_velocity_limit_rad_s=args.swing_target_velocity_limit,
         swing_gravity_compensation=args.swing_gravity_compensation,
         stance_gravity_compensation=args.stance_gravity_compensation,
+        swing_attitude_fraction=args.swing_attitude_fraction,
         com_roll_gain_rad_m=args.com_roll_gain,
         com_pitch_rate_gain_rad_s_m=args.com_pitch_rate_gain,
         com_feedback_limit_rad=args.com_feedback_limit,
@@ -611,7 +624,7 @@ def main() -> int:
     print(f"step inward: {result.step_inward_m:.3f} m")
     print(f"step length: {result.step_length_m:.3f} m")
     print(f"CoM feedback gains (roll / pitch-rate): {args.com_roll_gain:.3f} / {args.com_pitch_rate_gain:.3f}; clamp: {args.com_feedback_limit:.3f} rad")
-    print(f"stance gravity compensation: {args.stance_gravity_compensation}")
+    print(f"stance gravity compensation: {args.stance_gravity_compensation}; swing attitude fraction: {args.swing_attitude_fraction:.2f}")
     print(f"touchdown: {result.touchdown_detected}; time: {result.touchdown_time_s}; phase: {result.touchdown_phase}")
     print(f"touchdown position error: {result.touchdown_position_error_m}")
     print(f"final swing-foot target error: {result.final_swing_target_error_m:.4f} m")
