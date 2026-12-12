@@ -53,7 +53,7 @@ class Result:
     success: bool
 
 
-def run(mode: str, sign_pitch: int, sign_roll: int) -> Result:
+def run(\n    mode: str,\n    sign_pitch: int,\n    sign_roll: int,\n    perturb_roll_deg: float = 3.0,\n    perturb_pitch_deg: float = 3.0,\n    initial_omega: tuple[float, float, float] = (0.0, 0.0, 0.0),\n) -> Result:
     filename = "baymax.xml" if mode == "position" else "baymax_torque.xml"
     model = mujoco.MjModel.from_xml_path(str(SIM / filename))
     data = mujoco.MjData(model)
@@ -133,7 +133,7 @@ def run(mode: str, sign_pitch: int, sign_roll: int) -> Result:
 
 
 def main() -> None:
-    print("Perturbation: initial base roll=+3 deg, pitch=+3 deg; duration=12 s")
+    print("Perturbation: initial roll=+3 deg, pitch=+3 deg; angular rates=(+0.10,+0.10,0) rad/s; duration=12 s")
     results = [
         run(mode, sp, sr)
         for mode in ("position", "torque")
