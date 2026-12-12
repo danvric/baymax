@@ -32,7 +32,7 @@ def run(filename: str, steps: int = 2000) -> None:
     model = mujoco.MjModel.from_xml_path(str(SIM / filename))
     data = mujoco.MjData(model)
     mujoco.mj_resetData(model, data)
-    data.qpos[:3] = (0.0, 0.0, 0.66)
+    data.qpos[:3] = (0.0, 0.0, 0.72)
     data.ctrl[:] = 0.0
     mujoco.mj_forward(model, data)
 
