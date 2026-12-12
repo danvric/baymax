@@ -1,4 +1,4 @@
-"""Compile and inspect all primary and experimental MuJoCo model variants."""
+"""Compile and inspect the 15-DOF primary and 17-DOF experimental model variants."""
 from __future__ import annotations
 
 from pathlib import Path
