@@ -21,7 +21,7 @@ setup-dev:
 	$(PY) -m pip install -r requirements-dev.txt
 
 check:
-	$(PY) sim/inspect.py
+	$(PY) sim/model_check.py
 
 stand:
 	$(PY) sim/stand.py
