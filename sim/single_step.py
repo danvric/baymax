@@ -615,7 +615,7 @@ def main() -> int:
     print(f"final swing-foot bottom: {result.final_swing_foot_bottom_m:.4f} m")
     print(f"peak torque: {result.peak_abs_torque_nm:.2f} Nm; saturation steps: {result.saturation_steps}")
     print("result:", "PASS" if result.completed else "NOT YET COMPLETE")
-    return 0
+    return 0 if result.completed else 1
 
 
 if __name__ == "__main__":
