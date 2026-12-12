@@ -1,6 +1,6 @@
 PY ?= python3
 
-.PHONY: help setup setup-dev check stand torque-smoke test verify test-controller mesh clean
+.PHONY: help setup setup-dev check stand torque-smoke test verify diagnostics test-controller mesh clean
 
 help:
 	@echo "make setup           Install runtime dependencies"
@@ -33,6 +33,11 @@ test:
 	$(PY) -m pytest -q
 
 verify: check stand torque-smoke test
+
+diagnostics:
+	$(PY) sim/contact_audit.py
+	$(PY) sim/stand_balance.py
+	$(PY) sim/controller_stand.py
 
 test-controller:
 	$(PY) sim/stand_balance.py
