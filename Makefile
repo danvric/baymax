@@ -1,30 +1,49 @@
 PY ?= python3
 
-.PHONY: help setup check stand test-controller mesh clean
+.PHONY: help setup setup-dev check stand torque-smoke test verify test-controller mesh clean
 
 help:
-	@echo "make setup          安装 Python 依赖"
-	@echo "make check         校验模型：DOF / 质量 / 质心"
-	@echo "make stand         站立仿真：关节静态载荷"
-	@echo "make test-controller  跑会翻倒的两个控制基线（用于验证结论）"
-	@echo "make mesh          重新生成外形网格与三视图"
-	@echo "make clean         清理缓存文件"
+	@echo "make setup           Install runtime dependencies"
+	@echo "make setup-dev       Install runtime + test dependencies"
+	@echo "make check           Compile and inspect both MuJoCo models"
+	@echo "make stand           Run the legacy static-load diagnostic"
+	@echo "make torque-smoke    Run the torque-actuator smoke test"
+	@echo "make test            Run automated regression tests"
+	@echo "make verify          Run check + stand + torque-smoke + tests"
+	@echo "make test-controller Run the known-failing position-controller baselines"
+	@echo "make mesh            Regenerate coarse/fused meshes and projections"
+	@echo "make clean           Remove Python/MuJoCo transient files"
 
 setup:
 	$(PY) -m pip install -r requirements.txt
 
+setup-dev:
+	$(PY) -m pip install -r requirements-dev.txt
+
 check:
-	cd sim && $(PY) inspect.py
+	$(PY) sim/inspect.py
 
 stand:
-	cd sim && $(PY) stand.py
+	$(PY) sim/stand.py
+
+torque-smoke:
+	$(PY) sim/torque_pd.py
+
+test:
+	$(PY) -m pytest -q
+
+verify: check stand torque-smoke test
 
 test-controller:
-	cd sim && $(PY) stand_balance.py && $(PY) controller_stand.py
+	$(PY) sim/stand_balance.py
+	$(PY) sim/controller_stand.py
 
 mesh:
-	cd sim && $(PY) build_mesh.py && $(PY) build_implicit.py && $(PY) view_mesh.py
+	$(PY) sim/build_mesh.py
+	$(PY) sim/build_implicit.py
+	$(PY) sim/view_mesh.py
 
 clean:
 	rm -f sim/MUJOCO_LOG.TXT
-	find . -name '__pycache__' -type d -exec rm -rf {} +
+	find . -name '__pycache__' -type d -prune -exec rm -rf {} +
+	find . -name '*.pyc' -delete
