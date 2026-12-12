@@ -133,6 +133,7 @@ def simulate_single_step(
     com_roll_rate_gain_rad_s_m: float = 0.0,
     com_pitch_sign: int = -1,
     com_roll_sign: int = 1,
+    com_feedback_limit_rad: float = 0.05,
     settling_duration_s: float = 0.05,
 ) -> SingleStepResult:
     """Execute one forward swing and touchdown from a prepared single-support pose."""
@@ -175,10 +176,19 @@ def simulate_single_step(
         raise ValueError("CoM feedback gains must be finite and non-negative")
     if com_pitch_sign not in (-1, 1) or com_roll_sign not in (-1, 1):
         raise ValueError("CoM feedback signs must be either -1 or +1")
+    if not math.isfinite(com_feedback_limit_rad) or com_feedback_limit_rad <= 0.0:
+        raise ValueError("com_feedback_limit_rad must be finite and positive")
 
     model = mujoco.MjModel.from_xml_path(
         str(Path(__file__).with_name("baymax_torque_17dof.xml"))
     )
+    # Improve frictional contact accuracy for the single-support experiment.
+    # These settings are diagnostic, not a substitute for calibrated soles.
+    model.opt.solver = mujoco.mjtSolver.mjSOL_NEWTON
+    model.opt.cone = mujoco.mjtCone.mjCONE_ELLIPTIC
+    model.opt.impratio = 10.0
+    model.opt.iterations = 100
+    model.opt.tolerance = 1e-10
     data = mujoco.MjData(model)
     pose = prepare_single_support_pose(
         model,
@@ -282,23 +292,25 @@ def simulate_single_step(
         com_dx = float(com_xy[0] - com_reference_xy[0])
         com_dy = float(com_xy[1] - com_reference_xy[1])
         com_vx, com_vy = float(com_velocity[0]), float(com_velocity[1])
+        pitch_com_correction = float(np.clip(
+            com_pitch_sign * (com_pitch_gain_rad_m * com_dy + com_pitch_rate_gain_rad_s_m * com_vy),
+            -com_feedback_limit_rad, com_feedback_limit_rad,
+        ))
+        roll_com_correction = float(np.clip(
+            com_roll_sign * (com_roll_gain_rad_m * com_dx + com_roll_rate_gain_rad_s_m * com_vx),
+            -com_feedback_limit_rad, com_feedback_limit_rad,
+        ))
         peak = 0.0
         saturated = 0
         for name, (qadr, dadr, actuator) in joints.items():
             angle = float(data.qpos[qadr])
             velocity = float(data.qvel[dadr])
             if name == f"{stance_side}_hip_pitch" and attitude_kp_nm_rad > 0.0:
-                desired = qpos_targets[name] + pitch_x + com_pitch_sign * (
-                    com_pitch_gain_rad_m * com_dy
-                    + com_pitch_rate_gain_rad_s_m * com_vy
-                )
+                desired = qpos_targets[name] + pitch_x + pitch_com_correction
                 desired_rate = stance_qvel_targets[name] + pitch_rate_x
                 torque = attitude_kp_nm_rad * (desired - angle) + attitude_kd_nm_s_rad * (desired_rate - velocity)
             elif name == f"{stance_side}_hip_roll" and attitude_kp_nm_rad > 0.0:
-                desired = qpos_targets[name] + roll_y + com_roll_sign * (
-                    com_roll_gain_rad_m * com_dx
-                    + com_roll_rate_gain_rad_s_m * com_vx
-                )
+                desired = qpos_targets[name] + roll_y + roll_com_correction
                 desired_rate = stance_qvel_targets[name] + roll_rate_y
                 torque = attitude_kp_nm_rad * (desired - angle) + attitude_kd_nm_s_rad * (desired_rate - velocity)
             elif name.startswith(f"{swing_side}_"):
@@ -578,6 +590,7 @@ def main() -> int:
     parser.add_argument("--swing-gravity-compensation", action="store_true")
     parser.add_argument("--com-roll-gain", type=float, default=2.0)
     parser.add_argument("--com-pitch-rate-gain", type=float, default=0.5)
+    parser.add_argument("--com-feedback-limit", type=float, default=0.05)
     args = parser.parse_args()
     result = simulate_single_step(
         stance_side=args.stance_side,
@@ -592,13 +605,14 @@ def main() -> int:
         swing_gravity_compensation=args.swing_gravity_compensation,
         com_roll_gain_rad_m=args.com_roll_gain,
         com_pitch_rate_gain_rad_s_m=args.com_pitch_rate_gain,
+        com_feedback_limit_rad=args.com_feedback_limit,
     )
     print("=== 17-DOF single-step swing/landing probe (not a walking gait) ===")
     print(f"stance/swing: {result.stance_side}/{result.swing_side}")
     print(f"lateral CoM transfer: {result.lateral_shift_m:.3f} m")
     print(f"step inward: {result.step_inward_m:.3f} m")
     print(f"step length: {result.step_length_m:.3f} m")
-    print(f"CoM feedback gains (roll / pitch-rate): {args.com_roll_gain:.3f} / {args.com_pitch_rate_gain:.3f}")
+    print(f"CoM feedback gains (roll / pitch-rate): {args.com_roll_gain:.3f} / {args.com_pitch_rate_gain:.3f}; clamp: {args.com_feedback_limit:.3f} rad")
     print(f"touchdown: {result.touchdown_detected}; time: {result.touchdown_time_s}; phase: {result.touchdown_phase}")
     print(f"touchdown position error: {result.touchdown_position_error_m}")
     print(f"final swing-foot target error: {result.final_swing_target_error_m:.4f} m")
