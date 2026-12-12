@@ -50,7 +50,7 @@ python sim/torque_pd.py
 python -m pytest -q
 ```
 
-预期模型拓扑：`nq=22, nv=21, njnt=16, nu=15`；15 个执行关节之外还包括一个 6-DoF 浮动根关节。模型质量为 34.2 kg，初始位形总质心高度约 0.623 m。测试检查的是模型定义与数值运行，不代表有稳定步态。
+预期模型拓扑：`nq=22, nv=21, njnt=16, nu=15`；15 个执行关节之外还包括一个 6-DoF 浮动根关节。模型质量为 34.2 kg，初始位形总质心高度约 0.675 m。测试检查的是模型定义与数值运行，不代表有稳定步态。
 
 ## 4. 运行诊断控制基线
 
@@ -59,7 +59,7 @@ python sim/stand_balance.py
 python sim/controller_stand.py
 ```
 
-这两个脚本是历史反馈基线，用来复现现有模型在简化控制下的失稳问题。它们**预期可能翻倒**，不是可用的站立控制器，也不应连接实体电机进行测试。
+`stand_balance.py` 是历史裸 P 反馈对照；`controller_stand.py` 是带角速度阻尼的简化踝-髋位置控制示例。后者的小角度恢复表现由 `perturbation_sweep.py` 与自动化测试验证，但不代表完整安全/鲁棒性验收，也不应直接连接实体电机。
 
 ```bash
 python sim/torque_pd.py
