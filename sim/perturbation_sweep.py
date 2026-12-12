@@ -125,11 +125,11 @@ def run(
         pitch_hist.append(float(np.rad2deg(p)))
         com_hist.append(float(data.subtree_com[1, 2]))
 
-    tail = slice(steps // 2, steps)
     final_roll = float(np.mean(roll_hist[-100:]))
     final_pitch = float(np.mean(pitch_hist[-100:]))
-    peak_roll = float(np.max(np.abs(roll_hist[tail])))
-    peak_pitch = float(np.max(np.abs(pitch_hist[tail])))
+    # Peak metrics cover the entire 12 s trajectory, including the transient.
+    peak_roll = float(np.max(np.abs(roll_hist)))
+    peak_pitch = float(np.max(np.abs(pitch_hist)))
     min_com_z = float(np.min(com_hist))
     final_com_z = float(np.mean(com_hist[-100:]))
     success = (
