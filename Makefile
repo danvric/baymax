@@ -10,7 +10,8 @@ help:
 	@echo "make torque-smoke    Run the torque-actuator smoke test"
 	@echo "make test            Run automated regression tests"
 	@echo "make verify          Run check + stand + torque-smoke + tests"
-	@echo "make test-controller Run the known-failing position-controller baselines"
+	@echo "make diagnostics    Run contact audit and stance perturbation diagnostics"
+	@echo "make test-controller Run legacy controller comparison diagnostics"
 	@echo "make mesh            Regenerate coarse/fused meshes and projections"
 	@echo "make clean           Remove Python/MuJoCo transient files"
 
