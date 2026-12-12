@@ -1,57 +1,73 @@
-"""大白外形参数化网格生成（开源 trimesh/numpy）。
-尺寸基准：2.00 m 身高，对齐阶段 6.2 版型初值。
-输出：model/baymax_mesh.stl / .obj，及三视投影校验。
+"""Build a coarse, non-fused envelope from reusable primitive solids.
+
+This is a low-detail construction reference. Use build_implicit.py for the
+single watertight envelope used by the MuJoCo XML model.
 """
-import numpy as np, trimesh, os
+from __future__ import annotations
 
-OUT = "../model"
-os.makedirs(OUT, exist_ok=True)
+from pathlib import Path
 
-def _sphere(scale, center, subdiv=3):
-    p = trimesh.primitives.Sphere(radius=1.0, subdivisions=subdiv)
-    m = trimesh.Trimesh(vertices=p.vertices.copy(), faces=p.faces.copy())
-    m.vertices = m.vertices*np.array(scale) + np.array(center)
-    return m
+import numpy as np
+import trimesh
 
-def ellipsoid(scale, center, subdiv=3):
-    return _sphere(scale, center, subdiv)
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "model"
 
-def capsule(radius, length, center, axis="z"):
-    return _sphere([radius, radius, length/2], center)
 
-parts = []
+def ellipsoid(scale: tuple[float, float, float], center: tuple[float, float, float], subdivisions: int = 3) -> trimesh.Trimesh:
+    mesh = trimesh.creation.icosphere(subdivisions=subdivisions, radius=1.0)
+    mesh.vertices *= np.asarray(scale, dtype=float)
+    mesh.apply_translation(center)
+    return mesh
 
-# 头（横椭圆）
-parts.append(ellipsoid([0.18, 0.15, 0.11], [0, 0, 1.87]))
 
-# 躯干：主胶囊 + 腹部前凸球（宽圆水滴）
-parts.append(ellipsoid([0.45, 0.38, 0.42], [0, 0, 1.22]))
-parts.append(ellipsoid([0.42, 0.35, 0.27], [0, 0.03, 0.95]))
+def capsule(radius: float, length: float, center: tuple[float, float, float], axis: str = "z") -> trimesh.Trimesh:
+    """Create a capsule whose overall end-to-end length equals length."""
+    if axis not in {"x", "y", "z"}:
+        raise ValueError("axis must be x, y, or z")
+    if length <= 0 or radius <= 0:
+        raise ValueError("radius and length must be positive")
+    cylinder_height = max(0.0, length - 2.0 * radius)
+    mesh = trimesh.creation.capsule(height=cylinder_height, radius=radius, count=(16, 24))
+    if axis == "x":
+        mesh.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2, [0, 1, 0]))
+    elif axis == "y":
+        mesh.apply_transform(trimesh.transformations.rotation_matrix(-np.pi / 2, [1, 0, 0]))
+    mesh.apply_translation(center)
+    return mesh
 
-# 手臂（左右，贴身下垂）
-for s in (-1, 1):
-    parts.append(capsule(0.14, 0.34, [s*0.36, 0, 1.35]))
-    parts.append(capsule(0.13, 0.30, [s*0.37, 0.02, 1.05]))
 
-# 腿（左右，并拢短粗）
-for s in (-1, 1):
-    parts.append(capsule(0.16, 0.36, [s*0.14, 0, 0.60]))
-    parts.append(capsule(0.15, 0.30, [s*0.14, 0, 0.30]))
-    foot = trimesh.primitives.Box(extents=[0.18, 0.20, 0.08])
-    foot.apply_translation([s*0.14, 0.04, 0.04])
-    parts.append(foot)
+def build_mesh() -> trimesh.Trimesh:
+    parts = [
+        ellipsoid((0.18, 0.15, 0.11), (0.0, 0.0, 1.89)),
+        ellipsoid((0.45, 0.38, 0.42), (0.0, 0.0, 1.22)),
+        ellipsoid((0.42, 0.35, 0.27), (0.0, 0.03, 0.95)),
+    ]
+    for side in (-1, 1):
+        parts.extend([
+            capsule(0.14, 0.34, (side * 0.36, 0.0, 1.35)),
+            capsule(0.13, 0.30, (side * 0.37, 0.02, 1.05)),
+            capsule(0.16, 0.36, (side * 0.14, 0.0, 0.60)),
+            capsule(0.15, 0.30, (side * 0.14, 0.0, 0.30)),
+        ])
+        foot = trimesh.creation.box(extents=(0.30, 0.22, 0.08))
+        foot.apply_translation((side * 0.14, 0.04, 0.04))
+        parts.append(foot)
+    return trimesh.util.concatenate(parts)
 
-mesh = trimesh.util.concatenate(parts)
-mesh.merge_vertices()
 
-# 校验包围盒
-bb = mesh.bounds
-print("网格部件数:", len(parts))
-print("包围盒 min:", np.round(bb[0],3))
-print("包围盒 max:", np.round(bb[1],3))
-print("尺寸 W×D×H (m):", np.round(bb[1]-bb[0],3))
-print("总质量(网格无质量属性) 顶点数:", len(mesh.vertices), "面数:", len(mesh.faces))
+def main() -> None:
+    OUT.mkdir(parents=True, exist_ok=True)
+    mesh = build_mesh()
+    dimensions = mesh.bounds[1] - mesh.bounds[0]
+    components = len(mesh.split(only_watertight=False))
+    print(f"parts: {components}; vertices: {len(mesh.vertices):,}; faces: {len(mesh.faces):,}")
+    print("connected components:", components, "(expected multiple: primitives are not boolean-unioned)")
+    print("dimensions W x D x H (m):", np.round(dimensions, 4))
+    mesh.export(OUT / "baymax_mesh.stl")
+    mesh.export(OUT / "baymax_mesh.obj")
+    print("exported coarse STL/OBJ to", OUT)
 
-mesh.export(os.path.join(OUT, "baymax_mesh.stl"))
-mesh.export(os.path.join(OUT, "baymax_mesh.obj"))
-print("已导出:", OUT)
+
+if __name__ == "__main__":
+    main()
