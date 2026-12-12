@@ -1,6 +1,7 @@
+from pathlib import Path
 import mujoco, numpy as np, sys
 
-model = mujoco.MjModel.from_xml_path("baymax.xml")
+model = mujoco.MjModel.from_xml_path(str(Path(__file__).with_name("baymax.xml")))
 data = mujoco.MjData(model)
 mujoco.mj_forward(model, data)
 
