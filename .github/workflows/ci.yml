@@ -27,6 +27,8 @@ jobs:
           python -m pip install -r requirements-dev.txt
       - name: Run simulation and regression checks
         run: make verify
+      - name: Audit contact geometry and historical balance baselines
+        run: make diagnostics
       - name: Regenerate geometry
         run: make mesh
       - name: Recompile models with regenerated mesh and re-run tests
