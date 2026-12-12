@@ -1,153 +1,123 @@
-# QUICKSTART · 操作说明
+# QUICKSTART · 可复现运行说明
 
-> 目标：从零把这套东西跑起来，10 分钟内看到结果。所有命令都已在本仓库实测通过。
+本项目提供可复现的设计文档、MuJoCo 刚体仿真、程序化外形网格和自动化回归测试。当前版本**不包含已验证的自持站立控制器、行走控制器或实体样机**；请勿把静态模型检查当成机器人已能站立/行走。
 
-## 1. 环境要求
+## 1. 环境
 
-| 项 | 要求 | 本次实测环境 |
-|---|---|---|
-| 系统 | Linux / macOS / Windows+WSL2 | Ubuntu, Linux |
-| Python | 3.10+ | 3.12.11 |
-| MuJoCo | 4.1.0 | 4.1.0 |
-| 内存 | 1 G 够跑静态仿真 | — |
-| 显卡 | 不需要（静态仿真纯 CPU） | — |
+- Python 3.10+（推荐 Python 3.12）
+- MuJoCo Python 包 4.1.x
+- Linux / macOS；Windows 推荐 WSL2 Ubuntu
+- 网格生成依赖 NumPy、SciPy、trimesh、scikit-image、Matplotlib
+- 不需要 NVIDIA GPU；CI 在 Ubuntu CPU runner 编译和测试模型
 
-## 2. 安装
+## 2. 获取与安装
 
 ```bash
-git clone <仓库地址> baymax-replica
-cd baymax-replica
-pip install -r requirements.txt
+git clone https://github.com/danvric/baymax.git
+cd baymax
+
+python -m venv .venv
+# Linux / macOS / WSL2
+source .venv/bin/activate
+# Windows PowerShell 使用：.venv\Scripts\Activate.ps1
+
+python -m pip install --upgrade pip
+python -m pip install -r requirements-dev.txt
 ```
 
-或者一步到位：
+只需要运行仿真、不跑测试时，可以安装 `requirements.txt`。开发/复现建议安装 `requirements-dev.txt`。
+
+## 3. 一键验证
+
+在仓库根目录运行：
 
 ```bash
-make setup
+make verify
 ```
 
-> MuJoCo 4.x 已内置渲染后端，不需要再单独装 `mujoco-py` 或 mujoco 二进制包。
+它依次执行：
+1. 编译并检查 position / torque 两套 MuJoCo 模型。
+2. 输出当前模型的自由度、质量、质心。
+3. 运行站立/静态载荷诊断和 torque actuator 冒烟仿真。
+4. 运行几何与 MuJoCo 回归测试。
 
-## 3. 三条核心命令
-
-### 3.1 校验模型（先跑这个）
+也可以逐项执行：
 
 ```bash
-make check
-# 等价于：cd sim && python3 inspect.py
+python sim/model_check.py
+python sim/stand.py
+python sim/torque_pd.py
+python -m pytest -q
 ```
 
-**正常输出应该长这样：**
+预期模型拓扑：`nq=22, nv=21, njnt=16, nu=15`；15 个执行关节之外还包括一个 6-DoF 浮动根关节。模型质量为 34.2 kg，初始位形总质心高度约 0.623 m。测试检查的是模型定义与数值运行，不代表有稳定步态。
 
-```
-nq 22 nv 21 nbody 18 njnt 16 nu 15
-total mass kg: 34.2
-CoM xyz: [0. 0. 0.623]  CoM height z: 0.623
-```
-
-三个数字要对上：
-
-- `nu 15` → 15 个执行器 = 15 DOF ✅
-- `34.2` → 整机质量 kg ✅
-- `0.623` → 质心高度 m ✅
-
-对不上说明模型被改过，去看 `docs/04_仿真建模报告.md` 的原始口径。
-
-### 3.2 站立载荷（核心数据来源）
+## 4. 运行诊断控制基线
 
 ```bash
-make stand
-# 等价于：cd sim && python3 stand.py
+python sim/stand_balance.py
+python sim/controller_stand.py
 ```
 
-这个脚本让机器人保持直立对称位形，输出每个关节的静态重力矩。
+这两个脚本是历史反馈基线，用来复现现有模型在简化控制下的失稳问题。它们**预期可能翻倒**，不是可用的站立控制器，也不应连接实体电机进行测试。
 
-**关键读数：**
+```bash
+python sim/torque_pd.py
+```
 
-| 关节 | 静态力矩 |
+此脚本验证 motor 力矩执行器接口与底层关节 PD 的数值运行。它只做关节目标跟踪，不实现质心/接触力平衡；通过该测试不能推出机器人能够站立。
+
+## 5. 重建外形网格
+
+从仓库根目录运行：
+
+```bash
+make mesh
+```
+
+等价于：
+
+```bash
+python sim/build_mesh.py
+python sim/build_implicit.py
+python sim/view_mesh.py
+```
+
+生成物：
+- `model/baymax_mesh.obj/.stl`：由封闭基础体组成的粗坯拼合网格，未做布尔融合。
+- `model/baymax_implicit.obj/.stl`：隐式场提取的单一连通水密外形网格，工程包络高度约 2.0 m。
+- `model/baymax_implicit_views.png`：正、侧、顶三视投影。
+
+隐式网格是参数化工程外形，不是电影原始资产的扫描件，也不是可直接裁剪热合的皮囊版型。MuJoCo XML 以视觉包络方式引用它；实际碰撞由刚体几何近似承担。
+
+## 6. 从 Windows PowerShell 直接运行（无需 make）
+
+```powershell
+git clone https://github.com/danvric/baymax.git
+Set-Location baymax
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements-dev.txt
+python sim/model_check.py
+python sim/stand.py
+python sim/torque_pd.py
+python -m pytest -q
+python sim/build_mesh.py
+python sim/build_implicit.py
+python sim/view_mesh.py
+```
+
+## 7. 常见问题
+
+| 现象 | 原因与处理 |
 |---|---|
-| 髋 pitch | ≈ ±165–169 Nm |
-| 膝 | ≈ 173–177 Nm |
-| 踝 | ≈ -18 ~ +30 Nm |
-| 直立对称位形下躯干/头/臂 | ≈ 0（重力被对称结构抵消） |
+| `ModuleNotFoundError` | 激活虚拟环境后执行 `python -m pip install -r requirements-dev.txt` |
+| MuJoCo XML 找不到 OBJ | 确认 `model/baymax_implicit.obj` 存在；执行 `python sim/build_implicit.py` 重建 |
+| 运行脚本必须切换目录 | 不需要。模型/网格路径已按脚本或 XML 所在位置解析 |
+| 站立脚本翻倒 | 目前没有通过验收的平衡控制器；属于已登记的未完成目标，不是测试通过 |
+| 网格非水密 / 不连通 | 重新执行 `python sim/build_implicit.py`；脚本会在条件不满足时以非零状态退出 |
 
-这几组数直接决定了腿关节的选型档位，是 `docs/10` 和 `docs/17`（BOM）的输入。
+## 8. 自动化验证
 
-> ⚠️ `stand.py` 只算**静态重力矩**。它不模拟动力学，也不判断能不能站住。判断站不站得住要跑到第 4 节。
-
-### 3.3 观察失败现象（理解为什么要 MPC）
-
-```bash
-cd sim
-python3 stand_balance.py     # 基础 P 反馈
-python3 controller_stand.py  # 踝-髋策略基线
-```
-
-这两个脚本会**翻倒**。这不是 bug，这是结论：
-
-- `stand_balance.py`：加大足底 + 提高摩擦 + 下腹配重 + P 反馈 → 仍然侧翻
-- `controller_stand.py`：踝-髋简单策略 → 短暂维持后失效
-
-**它们存在的意义是证明"比例反馈解不了双足自持站立"**，详见 `docs/09_平衡与运动控制方案.md`。别试图调参救它，方向错了。
-
-## 4. 力矩执行器版本
-
-```bash
-cd sim
-python3 torque_pd.py
-```
-
-用 `baymax_torque.xml`（motor 力矩执行器，髋/膝限幅 ±180 Nm）跑 PD 持角。
-
-⚠️ **已知坑**：如果给 `motor` 加 `gear` 放大再手写 PD，增益会失配导致 NaN 爆掉。`torque_pd.py` 里的写法是绕过这个坑的版本，改参数时注意。
-
-## 5. 外形网格
-
-### 5.1 看现成网格
-
-```bash
-# 三视投影校验图（直接打开看图）
-open model/baymax_mesh_v2_views.png      # macOS
-xdg-open model/baymax_mesh_v2_views.png  # Linux
-```
-
-三个版本：
-
-| 文件 | 说明 |
-|---|---|
-| `model/baymax_mesh.*` | v1 拼合粗坯（胶囊+盒体拼的，关节处有断层） |
-| `model/baymax_implicit.*` | 隐式融合版（metaball + marching cubes，18037 顶点 / 48208 面） |
-| `model/baymax_mesh_v2.*` | **2.0 m 校正版**：法线统一、体积有效，但**仍非 watertight** |
-
-### 5.2 重新生成网格
-
-```bash
-cd sim
-python3 build_mesh.py      # 拼合粗坯 → ../model/
-python3 build_implicit.py  # 隐式融合 → ../model/
-python3 view_mesh.py       # 三视投影图 → ../model/baymax_views.png
-```
-
-生成后务必用 `view_mesh.py` 出三视图肉眼校验比例，不要只信顶点数。
-
-## 6. 常见问题
-
-| 现象 | 原因 | 处理 |
-|---|---|---|
-| `ModuleNotFoundError: mujoco` | 依赖没装 | `pip install -r requirements.txt` |
-| `XML Error: mesh file not found` | 工作目录不对 | 脚本必须 `cd sim` 后运行，模型用相对路径引用 `../model/` |
-| 仿真几秒后 NaN | 力矩增益过大 / gear 放大 | 见第 4 节的坑，参考 `torque_pd.py` |
-| 机器人一开始就倒 | **正常**，当前无平衡控制器 | 见第 3.3 节，这是待解决项不是 bug |
-| 网格看起来头细脖子长 | v2 网格未精修 | 已知缺陷，需 Blender 精修（`docs/08`） |
-
-## 7. 从零到"能验证文档结论"的最短路径
-
-```bash
-make setup && make check && make stand
-```
-
-三条命令，输出对上 `nu 15 / 34.2 / 0.623 / 髋膝 165–179 Nm`，就说明：
-
-- 模型没坏
-- `docs/04`、`docs/09`、`docs/10`、`docs/21` 里的数都可信
-- 你可以放心往下做 A1（平衡控制）
+GitHub Actions 会在 push / pull request 中运行相同检查：安装依赖、`make verify`、重新生成网格、再次编译两个 MuJoCo 模型和运行测试。请以仓库 Actions 的最新绿色运行作为 MuJoCo 环境验证依据。
