@@ -1,6 +1,6 @@
 # QUICKSTART · 可复现运行说明
 
-本项目提供可复现的设计文档、MuJoCo 刚体仿真、程序化外形网格和自动化回归测试。当前版本**不包含已验证的自持站立控制器、行走控制器或实体样机**；请勿把静态模型检查当成机器人已能站立/行走。
+本项目提供可复现的设计文档、MuJoCo 刚体仿真、程序化外形网格和自动化回归测试。当前版本包含一个通过小扰动仿真回归的双支撑站立反馈原型，但**没有完成完整鲁棒站立、行走或实体样机验收**；不能把仿真结果当作真实硬件能力。
 
 ## 1. 环境
 
@@ -65,7 +65,7 @@ python sim/controller_stand.py
 python sim/torque_pd.py
 ```
 
-此脚本验证 motor 力矩执行器接口与底层关节 PD 的数值运行。它只做关节目标跟踪，不实现质心/接触力平衡；通过该测试不能推出机器人能够站立。
+此脚本验证 motor 力矩执行器接口，使用关节 PD 加躯干 pitch/roll 反馈及角速度阻尼。它没有 CoM/ZMP 规划、接触力分配或摩擦锥约束；通过测试不能推出机器人能够行走或在未知地面上稳健站立。
 
 ## 5. 重建外形网格
 
@@ -115,7 +115,7 @@ python sim/view_mesh.py
 | `ModuleNotFoundError` | 激活虚拟环境后执行 `python -m pip install -r requirements-dev.txt` |
 | MuJoCo XML 找不到 OBJ | 确认 `model/baymax_implicit.obj` 存在；执行 `python sim/build_implicit.py` 重建 |
 | 运行脚本必须切换目录 | 不需要。模型/网格路径已按脚本或 XML 所在位置解析 |
-| 站立脚本翻倒 | 目前没有通过验收的平衡控制器；属于已登记的未完成目标，不是测试通过 |
+| 站立脚本翻倒 | `stand_balance.py` 是历史裸 P 对照；运行 `make diagnostics` 查看接触审计和小扰动反馈结果。小扰动测试通过不代表完整鲁棒站立或行走 |
 | 网格非水密 / 不连通 | 重新执行 `python sim/build_implicit.py`；脚本会在条件不满足时以非零状态退出 |
 
 ## 8. 自动化验证
