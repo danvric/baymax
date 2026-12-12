@@ -5,7 +5,7 @@ PY ?= python3
 help:
 	@echo "make setup           Install runtime dependencies"
 	@echo "make setup-dev       Install runtime + test dependencies"
-	@echo "make check           Compile and inspect both MuJoCo models"
+	@echo "make check           Compile and inspect all MuJoCo model variants"
 	@echo "make stand           Run legacy servo diagnostic (not a load estimate)"
 	@echo "make torque-smoke    Run the torque-actuator smoke test"
 	@echo "make test            Run automated regression tests"

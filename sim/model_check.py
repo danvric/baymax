@@ -1,25 +1,67 @@
+"""Compile and inspect all primary and experimental MuJoCo model variants."""
+from __future__ import annotations
+
 from pathlib import Path
-import mujoco, numpy as np, sys
 
-model = mujoco.MjModel.from_xml_path(str(Path(__file__).with_name("baymax.xml")))
-data = mujoco.MjData(model)
-mujoco.mj_forward(model, data)
+import mujoco
+import numpy as np
 
-print("nq", model.nq, "nv", model.nv, "nbody", model.nbody, "njnt", model.njnt, "nu", model.nu)
-print("total mass kg:", round(sum(model.body_mass), 3))
 
-# center of mass (subtree)
-com = data.subtree_com[1]
-print("CoM xyz:", np.round(com, 3), " CoM height z:", round(com[2], 3))
+MODEL_SPECS = (
+    ("primary 15-DOF position", "baymax.xml", 15, 22, 21, 16),
+    ("primary 15-DOF torque", "baymax_torque.xml", 15, 22, 21, 16),
+    ("experimental 17-DOF ankle-roll", "baymax_torque_17dof.xml", 17, 24, 23, 18),
+)
 
-print("\nbody masses:")
-for i in range(model.nbody):
-    print(f"  {model.body(i).name:10s} mass={model.body_mass[i]:.2f}")
 
-print("\njoints:")
-for i in range(model.njnt):
-    print(f"  {model.joint(i).name:14s} type={model.joint(i).type}")
+def inspect_model(label: str, filename: str, expected: tuple[int, int, int, int]) -> None:
+    model_path = Path(__file__).with_name(filename)
+    model = mujoco.MjModel.from_xml_path(str(model_path))
+    data = mujoco.MjData(model)
+    mujoco.mj_forward(model, data)
 
-# check zero-inertia non-base bodies
-bad = [model.body(i).name for i in range(1, model.nbody) if model.body_mass[i] <= 0]
-print("\nmass=0 helper bodies:", bad)
+    actual = (model.nu, model.nq, model.nv, model.njnt)
+    if actual != expected:
+        raise RuntimeError(
+            f"{filename}: topology mismatch; expected "
+            f"(nu,nq,nv,njnt)={expected}, got {actual}"
+        )
+
+    mass = float(np.sum(model.body_mass))
+    com = np.asarray(data.subtree_com[1], dtype=float)
+    finite_state = (
+        np.all(np.isfinite(data.qpos))
+        and np.all(np.isfinite(data.qvel))
+        and np.all(np.isfinite(data.xpos))
+        and np.all(np.isfinite(com))
+    )
+    if not finite_state:
+        raise RuntimeError(f"{filename}: model forward pass produced non-finite state")
+    if not np.isfinite(mass) or mass <= 0.0:
+        raise RuntimeError(f"{filename}: invalid total body mass {mass!r}")
+
+    helper_bodies = [
+        model.body(i).name
+        for i in range(1, model.nbody)
+        if model.body_mass[i] <= 0.0
+    ]
+    print(f"=== {label} ({filename}) ===")
+    print(
+        f"nu={model.nu}, nq={model.nq}, nv={model.nv}, "
+        f"njnt={model.njnt}, nbody={model.nbody}"
+    )
+    print(f"total mass kg: {mass:.3f}")
+    print(f"CoM xyz m: {np.round(com, 4)}")
+    print(f"mass=0 helper bodies: {helper_bodies}")
+    print("forward pass: finite")
+
+
+def main() -> int:
+    for label, filename, nu, nq, nv, njnt in MODEL_SPECS:
+        inspect_model(label, filename, (nu, nq, nv, njnt))
+    print("all MuJoCo model variants passed")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
