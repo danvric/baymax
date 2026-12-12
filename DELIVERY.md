@@ -11,7 +11,7 @@
 | `sim/baymax.xml` | 15 个 position actuator 的刚体模型 |
 | `sim/baymax_torque.xml` | 15 个 motor torque actuator 的刚体模型 |
 | `sim/model_check.py` | 模型状态数、质量、CoM 与关节检查 |
-| `sim/stand.py` | 简化下落/关节保持诊断与末帧 actuator force |
+| `sim/stand.py` | 历史固定关节目标伺服诊断；末帧 actuator force 不是静态或动态关节载荷 |
 | `sim/stand_balance.py` | 历史比例反馈诊断基线 |
 | `sim/controller_stand.py` | 历史踝-髋位置控制诊断基线 |
 | `sim/torque_pd.py` | 底层关节 PD 力矩链路冒烟测试 |
@@ -43,7 +43,7 @@ GitHub Actions 使用 Python 3.12、MuJoCo 4.1.x 验证：
 | 2 m 参数化工程外形 | 已实现 | 可生成单连通水密网格；不是电影原始模型扫描，未完成三视图精修 |
 | 15 关节刚体模型 | 已实现 | position/torque 两套 XML 通过 CI 编译与状态测试 |
 | 复现安装和测试流程 | 已实现 | 根目录入口、Windows PowerShell 命令、Makefile、CI |
-| 静态/简化载荷诊断 | 已实现（有限可信度） | 需注意脚本并非完整静力学逆动力学和真实执行器模型 |
+| 静态/简化载荷诊断 | 未完成 | `stand.py` 的末帧 actuator force 不是静力学逆动力学；真实关节载荷需含接触约束的逆动力学与执行器标定 |
 | 双足自持站立/扰动恢复 | 未完成 | 当前控制器不满足 pitch/roll ≤5° 验收 |
 | 原地踏步/慢步/转向 | 未完成 | 无闭环步态与足接触力验收 |
 | 执行器与电池最终定型 | 未完成 | 持续/峰值/热模型与供应商数据未完成闭环 |

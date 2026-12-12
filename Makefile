@@ -6,10 +6,10 @@ help:
 	@echo "make setup           Install runtime dependencies"
 	@echo "make setup-dev       Install runtime + test dependencies"
 	@echo "make check           Compile and inspect both MuJoCo models"
-	@echo "make stand           Run the legacy static-load diagnostic"
+	@echo "make stand           Run legacy servo diagnostic (not a load estimate)"
 	@echo "make torque-smoke    Run the torque-actuator smoke test"
 	@echo "make test            Run automated regression tests"
-	@echo "make verify          Run check + stand + torque-smoke + tests"
+	@echo "make verify          Run model check + torque smoke + regression tests"
 	@echo "make diagnostics    Run contact audit and stance perturbation diagnostics"
 	@echo "make test-controller Run legacy controller comparison diagnostics"
 	@echo "make mesh            Regenerate coarse/fused meshes and projections"
@@ -33,7 +33,7 @@ torque-smoke:
 test:
 	$(PY) -m pytest -q
 
-verify: check stand torque-smoke test
+verify: check torque-smoke test
 
 diagnostics:
 	$(PY) sim/contact_audit.py
