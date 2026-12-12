@@ -16,7 +16,7 @@ KNEE = jnames.index("L_knee"); KNEE_R = jnames.index("R_knee")
 
 Kp = float(sys.argv[1]) if len(sys.argv)>1 else 60.0
 Kd = float(sys.argv[2]) if len(sys.argv)>2 else 6.0
-PELVIS_Z = 0.67
+PELVIS_Z = 0.72
 
 mujoco.mj_resetData(m, d)
 d.qpos[0:3] = [0, 0, PELVIS_Z]
