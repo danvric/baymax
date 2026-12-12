@@ -1,6 +1,6 @@
 PY ?= python3
 
-.PHONY: help setup setup-dev check stand torque-smoke test test-experimental-17dof support-17 check-lipm check-lipm-2d check-footstep-planner check-swing-trajectory verify diagnostics test-controller mesh clean
+.PHONY: help setup setup-dev check stand torque-smoke test test-experimental-17dof support-17 check-lipm check-lipm-2d check-footstep-planner check-swing-trajectory check-neutral-stance check-torque-balance check-com-balance verify diagnostics test-controller mesh clean
 
 help:
 	@echo "make setup           Install runtime dependencies"
@@ -15,6 +15,9 @@ help:
 	@echo "make check-lipm-2d   Run 2D analytical LIPM sandbox"
 	@echo "make check-footstep-planner  Run LIPM capture-step planner"
 	@echo "make check-swing-trajectory  Sample quintic swing-foot reference"
+	@echo "make check-neutral-stance  Run 2 s zero-disturbance contact hold"
+	@echo "make check-torque-balance  Run small torque-impulse recovery probe"
+	@echo "make check-com-balance     Run 5 N CoM-feedback push probe"
 	@echo "make verify          Run model check + torque smoke + regression tests"
 	@echo "make diagnostics    Run contact audit and stance perturbation diagnostics"
 	@echo "make test-controller Run legacy controller comparison diagnostics"
@@ -57,6 +60,15 @@ check-footstep-planner:
 
 check-swing-trajectory:
 	$(PY) sim/swing_trajectory.py
+
+check-neutral-stance:
+	$(PY) sim/neutral_stance.py
+
+check-torque-balance:
+	$(PY) sim/torque_balance.py
+
+check-com-balance:
+	$(PY) sim/com_balance.py --force-y 5.0
 
 verify: check torque-smoke test
 
