@@ -38,6 +38,7 @@ diagnostics:
 	$(PY) sim/contact_audit.py
 	$(PY) sim/stand_balance.py
 	$(PY) sim/controller_stand.py
+	$(PY) sim/perturbation_sweep.py
 
 test-controller:
 	$(PY) sim/stand_balance.py
