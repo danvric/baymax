@@ -5,7 +5,7 @@
 
 ## 1. 模型基础
 
-- 当前 MuJoCo 模型 CoM 高度 zc ≈ 0.675 m；g=9.81 m/s²。
+- 当前 15 DOF 主模型 `sim/model_check.py` 实测 MJCF 初始位形 CoM 高度 zc ≈ 0.675 m；g=9.81 m/s²。
 - LIPM 自然频率 ω=√(g/zc)≈3.81 rad/s；自然周期 T=2π/ω≈1.65 s。
 - 这里的 CoM 是理想刚体 MJCF 初始位形计算值，不是制造样机实测重心。
 
@@ -35,7 +35,18 @@
 - 中层 WBC/QP 需要结合浮动基动力学、足底接触雅可比、法向力非负、摩擦锥与执行器限幅。
 - 计划速度 0.2–0.3 m/s、步幅约 0.30 m、步频 0.67–1.0 Hz，均须在连续多步仿真中验证。
 
-## 5. 未闭环项
+## 5. 可复现解析参考工具
+
+仓库提供四个低计算量工具，默认 CoM 高度统一采用当前 15 DOF 主模型 `sim/model_check.py` 的 0.675 m 初始位形值；它们不属于 MuJoCo 全身动力学闭环：
+
+- `sim/lipm_balance.py`：1D LIPM 理想模型，输出 CoM/ZMP 轨迹及饱和/发散标志；支撑限幅是对称简化边界。
+- `sim/lipm_balance_2d.py`：独立横向/前后轴的 2D LIPM；矩形支撑域由主模型脚底 box 参数手动同步，未考虑旋转足多边形和压力中心分布。
+- `sim/footstep_planner.py`：以捕获点 `x_capture = x_com + v_com/ω` 计算对侧落脚目标，并裁剪步宽/步长；不生成关节命令。
+- `sim/swing_trajectory.py`：生成 C2 连续的五次时间缩放摆腿参考，包含位置、速度和加速度；不做 IK、接触检测或力矩控制。
+
+运行 `make check-lipm check-lipm-2d check-footstep-planner check-swing-trajectory` 可复现默认示例；对应回归在 `tests/test_lipm_balance.py`、`tests/test_lipm_balance_2d.py`、`tests/test_footstep_planner.py` 与 `tests/test_swing_trajectory.py`。这些输出是规划/参考轨迹工具，不是“机器人已经迈步”的证据。
+
+## 6. 未闭环项
 
 - 摆动相/支撑相比、双支撑相时长未排定。
 - 抬腿高度、足端轨迹与碰撞余量未规划。

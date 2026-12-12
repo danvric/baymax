@@ -46,6 +46,13 @@ make verify
 ```bash
 python sim/model_check.py
 python sim/torque_pd.py
+python sim/lipm_balance.py
+python sim/lipm_balance_2d.py
+python sim/footstep_planner.py
+python sim/swing_trajectory.py
+python sim/neutral_stance.py
+python sim/torque_balance.py
+python sim/com_balance.py --force-y 5.0
 python -m pytest -q
 ```
 
@@ -85,6 +92,27 @@ python sim/single_support.py --stance-side R --duration 1.0
 ```
 
 诊断的 PASS 条件包括支撑脚持续接触、摆动脚不触地、CoM 投影不越出单脚支撑多边形、足滑移/根部漂移和姿态误差受限、执行器无饱和。它不验证支撑相切换、原地踏步或行走。
+
+### 4.2 解析步态参考工具（不是机器人步行仿真）
+
+```bash
+make check-lipm              # 1D LIPM CoM/ZMP 理想模型
+make check-lipm-2d           # 2D LIPM 与矩形支撑域近似
+make check-footstep-planner  # 基于捕获点计算下一落脚目标
+make check-swing-trajectory  # 采样五次多项式摆腿参考
+```
+
+这些工具可复现 CoM/ZMP 理想模型、落脚点几何裁剪及足端参考位置/速度/加速度；它们不调用 MuJoCo 接触动力学、不求关节 IK/力矩，也没有支撑相状态机，不能据此声称已实现迈步或行走。2D 支撑矩形是从 15 DOF 主模型脚底盒体参数手动同步的几何快照，改变 MJCF 时需同步更新参数和测试。
+
+### 4.3 中立姿态与小扰动力矩反馈基线
+
+```bash
+make check-neutral-stance  # position 模型 2 s 双足接触保持
+make check-torque-balance  # torque 模型 0.25 Nm 小姿态扰动恢复
+make check-com-balance     # torque 模型 5 N 短水平推力恢复
+```
+
+这些是规定初始姿态和小扰动下的局部仿真回归，不是全身控制器、ZMP/摩擦锥闭环或行走控制。三个脚本在验收条件未满足时返回非零退出码；它们仍不应直接连接实体电机。
 
 ## 5. 重建外形网格
 
