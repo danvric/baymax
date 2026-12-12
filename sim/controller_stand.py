@@ -1,7 +1,7 @@
 from pathlib import Path
 """站立平衡基线：踝-髋策略（ankle + hip strategy）位置伺服控制。
 对照旧 stand_balance.py 的裸 P 反馈。输出量化站立指标。
-前后俯仰绕 x 轴(倾 y)，左右侧倾绕 y 轴(倾 x)。
+前后俯仰采用 y 轴角，左右侧倾采用 x 轴角。
 """
 import mujoco, numpy as np, sys
 
