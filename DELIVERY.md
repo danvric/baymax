@@ -9,8 +9,11 @@
 | 路径 | 用途 |
 |---|---|
 | `sim/baymax.xml` | 15 个 position actuator 的刚体模型 |
-| `sim/baymax_torque.xml` | 15 个 motor torque actuator 的刚体模型 |
-| `sim/model_check.py` | 模型状态数、质量、CoM 与关节检查 |
+| `sim/baymax_torque.xml` | 15 个 motor torque actuator 的主模型 |
+| `sim/baymax_torque_17dof.xml` | 增加双踝 roll 的实验性 17 DOF 力矩模型 |
+| `sim/model_check.py` | 三套模型状态数、质量、CoM 与关节检查 |
+| `sim/leg_ik.py` | 主模型与 17 DOF 实验模型的腿部逆运动学 |
+| `sim/single_support.py` | 17 DOF 实验模型的单脚静态支撑/短脉冲诊断 |
 | `sim/stand.py` | 历史固定关节目标伺服诊断；末帧 actuator force 不是静态或动态关节载荷 |
 | `sim/stand_balance.py` | 历史比例反馈诊断基线 |
 | `sim/controller_stand.py` | 历史踝-髋位置控制诊断基线 |
@@ -26,13 +29,13 @@
 ## 2. 当前可验证基线
 
 GitHub Actions 使用 Python 3.12、MuJoCo 4.1.x 验证：
-- 两套 MJCF 可编译；
-- `nq=22, nv=21, njnt=16, nu=15`；
+- 两套 15 DOF 主 MJCF 与 17 DOF 实验 MJCF 均可编译；
+- 15 DOF 主模型：`nq=22, nv=21, njnt=16, nu=15`；17 DOF 变体：`nq=24, nv=23, njnt=18, nu=17`；
 - 模型质量 34.2 kg，初始位形 CoM 高度 0.675 m；
 - 两套模型零输入推进 500 步，状态保持有限；位置模型接触审计仅检测到左右脚底—地面接触，未发现初始自碰撞；
 - 关键 motor 力矩限幅与 XML 一致；
 - 隐式网格为单连通水密表面，默认尺寸约 0.9865×0.8063×2.0024 m；
-- 几何、脚本入口、静态双脚接触和小角度平衡恢复回归测试通过（含 17 DOF 实验模型与单脚支撑回归；以最新 CI 汇总数量为准）。脚本入口也有从外部工作目录启动的测试。
+- 26 项自动化测试通过，另有 6 个子测试场景；含 17 DOF 左右单脚静态支撑、指定短脉冲恢复与三模型检查。脚本入口也有从外部工作目录启动的测试。
 
 这些验证的范围仅限源码、MJCF 定义、数值积分和参数化网格。它们不证明自持站立、行走、外皮柔性或实体安全。
 
@@ -41,7 +44,8 @@ GitHub Actions 使用 Python 3.12、MuJoCo 4.1.x 验证：
 | 目标 | 状态 | 解释 |
 |---|---|---|
 | 2 m 参数化工程外形 | 已实现 | 可生成单连通水密网格；不是电影原始模型扫描，未完成三视图精修 |
-| 15 关节刚体模型 | 已实现 | position/torque 两套 XML 通过 CI 编译与状态测试 |
+| 15 关节主刚体模型 | 已实现 | position/torque 两套 XML 通过 CI 编译与状态测试 |
+| 17 DOF 踝 roll 实验模型 | 已验证实验性基线 | 模型编译、逆运动学与指定单脚静态支撑工况通过；不包含迈步 |
 | 复现安装和测试流程 | 已实现 | 根目录入口、Windows PowerShell 命令、Makefile、CI |
 | 静态/简化载荷诊断 | 未完成 | `stand.py` 的末帧 actuator force 不是静力学逆动力学；真实关节载荷需含接触约束的逆动力学与执行器标定 |
 | 双足自持站立/扰动恢复 | 未完成 | 当前控制器不满足 pitch/roll ≤5° 验收 |
