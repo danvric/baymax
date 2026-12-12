@@ -77,7 +77,7 @@ def main() -> int:
             f"step={best[4]:.3f} m, initial clearance={best[5]:.3f} m, "
             f"double-support hold={best[6]:.2f} s"
         )
-    return 0
+    return 0 if passed else 1
 
 
 if __name__ == "__main__":
