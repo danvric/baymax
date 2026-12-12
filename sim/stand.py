@@ -33,11 +33,11 @@ for step in range(N):
     com = data.subtree_com[1]
     com_z.append(com[2])
     q = data.qpos[3:7]
-    tilt.append(np.degrees(np.arccos(np.clip(2*q[3]**2-1,-1,1))))
+    tilt.append(np.degrees(2 * np.arccos(np.clip(abs(q[0]), 0.0, 1.0))))
 
 print("=== 站立仿真结果 ===")
 print("CoM 高度 初始/最终: %.3f / %.3f m  最小 %.3f" % (com_z[0], com_z[-1], min(com_z)))
-print("躯干倾角 最终: %.2f deg" % tilt[-1])
+print("躯干总倾角 最终: %.2f deg" % tilt[-1])
 print("\n各关节伺服力矩 (Nm, 末段):")
 af = data.actuator_force
 for k, n in enumerate(jnames):
