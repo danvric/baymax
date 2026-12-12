@@ -1,8 +1,8 @@
 """Small-perturbation balance experiment for position and torque actuator variants.
 
-This is a diagnostic grid, not a validated controller. It applies a 3-degree
-combined roll/pitch perturbation and reports whether simple local feedback
-recovers. No hardware commands are involved.
+This is a diagnostic grid, not a fully validated walking controller. It applies
+a combined initial base tilt and angular-rate disturbance, then reports whether
+simple local feedback recovers. No hardware commands are involved.
 """
 from __future__ import annotations
 
@@ -53,28 +53,37 @@ class Result:
     success: bool
 
 
-def run(\n    mode: str,\n    sign_pitch: int,\n    sign_roll: int,\n    perturb_roll_deg: float = 3.0,\n    perturb_pitch_deg: float = 3.0,\n    initial_omega: tuple[float, float, float] = (0.0, 0.0, 0.0),\n) -> Result:
+def run(
+    mode: str,
+    sign_pitch: int,
+    sign_roll: int,
+    perturb_roll_deg: float = 3.0,
+    perturb_pitch_deg: float = 3.0,
+    initial_omega: tuple[float, float, float] = (0.0, 0.0, 0.0),
+) -> Result:
     filename = "baymax.xml" if mode == "position" else "baymax_torque.xml"
     model = mujoco.MjModel.from_xml_path(str(SIM / filename))
     data = mujoco.MjData(model)
     mujoco.mj_resetData(model, data)
     data.qpos[:3] = (0.0, 0.0, 0.72)
-    data.qpos[3:7] = quat_from_rpy(np.deg2rad(3.0), np.deg2rad(3.0))
+    data.qpos[3:7] = quat_from_rpy(
+        np.deg2rad(perturb_roll_deg),
+        np.deg2rad(perturb_pitch_deg),
+    )
     mujoco.mj_forward(model, data)
+    data.qvel[3:6] = np.asarray(initial_omega, dtype=float)
 
     joint_q = {name: model.joint(name).qposadr[0] for name in JOINTS}
     joint_v = {name: model.joint(name).dofadr[0] for name in JOINTS}
-    actuators = {
-        name: model.actuator(name + "_mj").id
-        for name in JOINTS
-    }
-    roll_hist, pitch_hist, com_hist = [], [], []
+    actuators = {name: model.actuator(name + "_mj").id for name in JOINTS}
+    roll_hist: list[float] = []
+    pitch_hist: list[float] = []
+    com_hist: list[float] = []
     steps = 2400
 
     for _ in range(steps):
         roll, pitch = orientation(data)
         omega = data.qvel[3:6].copy()
-        com = data.subtree_com[1].copy()
 
         if mode == "position":
             # P + angular-rate damping mapped into ankle/hip setpoints.
@@ -89,8 +98,8 @@ def run(\n    mode: str,\n    sign_pitch: int,\n    sign_roll: int,\n    perturb
             data.ctrl[actuators["R_hip_roll"]] = roll_cmd
             data.ctrl[actuators["L_knee"]] = -0.05
             data.ctrl[actuators["R_knee"]] = -0.05
-        else:
-            # Joint-space PD plus low-level base-orientation feedback torque.
+        elif mode == "torque":
+            # Joint-space PD plus base orientation/velocity feedback.
             tau = np.zeros(model.nu)
             for name in JOINTS:
                 q = data.qpos[joint_q[name]]
@@ -107,11 +116,13 @@ def run(\n    mode: str,\n    sign_pitch: int,\n    sign_roll: int,\n    perturb
             for name in ("L_hip_roll", "R_hip_roll"):
                 tau[actuators[name]] += roll_feedback
             data.ctrl[:] = tau
+        else:
+            raise ValueError(f"Unknown actuator mode: {mode}")
 
         mujoco.mj_step(model, data)
         r, p = orientation(data)
-        roll_hist.append(np.rad2deg(r))
-        pitch_hist.append(np.rad2deg(p))
+        roll_hist.append(float(np.rad2deg(r)))
+        pitch_hist.append(float(np.rad2deg(p)))
         com_hist.append(float(data.subtree_com[1, 2]))
 
     tail = slice(steps // 2, steps)
@@ -119,23 +130,29 @@ def run(\n    mode: str,\n    sign_pitch: int,\n    sign_roll: int,\n    perturb
     final_pitch = float(np.mean(pitch_hist[-100:]))
     peak_roll = float(np.max(np.abs(roll_hist[tail])))
     peak_pitch = float(np.max(np.abs(pitch_hist[tail])))
-    min_com = float(np.min(com_hist))
-    final_com = float(np.mean(com_hist[-100:]))
+    min_com_z = float(np.min(com_hist))
+    final_com_z = float(np.mean(com_hist[-100:]))
     success = (
-        min_com > 0.60
+        min_com_z > 0.60
         and abs(final_roll) < 5.0
         and abs(final_pitch) < 5.0
         and peak_roll < 15.0
         and peak_pitch < 15.0
     )
-    return Result(mode, sign_pitch, sign_roll, final_roll, final_pitch,
-                  peak_roll, peak_pitch, min_com, final_com, success)
+    return Result(
+        mode, sign_pitch, sign_roll, final_roll, final_pitch,
+        peak_roll, peak_pitch, min_com_z, final_com_z, success,
+    )
 
 
 def main() -> None:
-    print("Perturbation: initial roll=+3 deg, pitch=+3 deg; angular rates=(+0.10,+0.10,0) rad/s; duration=12 s")
+    rates = (0.10, 0.10, 0.0)
+    print(
+        "Perturbation: initial roll=+3 deg, pitch=+3 deg; "
+        f"angular rates={rates} rad/s; duration=12 s"
+    )
     results = [
-        run(mode, sp, sr)
+        run(mode, sp, sr, initial_omega=rates)
         for mode in ("position", "torque")
         for sp in (-1, 1)
         for sr in (-1, 1)
