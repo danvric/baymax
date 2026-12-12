@@ -50,6 +50,9 @@ python sim/lipm_balance.py
 python sim/lipm_balance_2d.py
 python sim/footstep_planner.py
 python sim/swing_trajectory.py
+python sim/neutral_stance.py
+python sim/torque_balance.py
+python sim/com_balance.py --force-y 5.0
 python -m pytest -q
 ```
 
@@ -100,6 +103,16 @@ make check-swing-trajectory  # 采样五次多项式摆腿参考
 ```
 
 这些工具可复现 CoM/ZMP 理想模型、落脚点几何裁剪及足端参考位置/速度/加速度；它们不调用 MuJoCo 接触动力学、不求关节 IK/力矩，也没有支撑相状态机，不能据此声称已实现迈步或行走。2D 支撑矩形是从 15 DOF 主模型脚底盒体参数手动同步的几何快照，改变 MJCF 时需同步更新参数和测试。
+
+### 4.3 中立姿态与小扰动力矩反馈基线
+
+```bash
+make check-neutral-stance  # position 模型 2 s 双足接触保持
+make check-torque-balance  # torque 模型 0.25 Nm 小姿态扰动恢复
+make check-com-balance     # torque 模型 5 N 短水平推力恢复
+```
+
+这些是规定初始姿态和小扰动下的局部仿真回归，不是全身控制器、ZMP/摩擦锥闭环或行走控制。三个脚本在验收条件未满足时返回非零退出码；它们仍不应直接连接实体电机。
 
 ## 5. 重建外形网格
 
